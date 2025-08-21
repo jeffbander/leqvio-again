@@ -205,9 +205,12 @@ export const patients = pgTable("patients", {
 export const patientDocuments = pgTable("patient_documents", {
   id: serial("id").primaryKey(),
   patientId: integer("patient_id").notNull().references(() => patients.id),
-  documentType: text("document_type").notNull(), // 'clinical_note', 'insurance_screenshot', 'epic_screenshot'
+  documentType: text("document_type").notNull(), // 'clinical_note', 'insurance_screenshot', 'epic_screenshot', 'pdf_document'
   fileName: text("file_name"),
   fileUrl: text("file_url"),
+  fileContent: text("file_content"), // Base64 encoded file content for storage
+  fileSize: integer("file_size"), // File size in bytes
+  mimeType: text("mime_type"), // File MIME type (image/png, application/pdf, etc.)
   extractedData: text("extracted_data"), // OCR extracted text
   metadata: jsonb("metadata"), // Additional structured data from OCR
   processingStatus: text("processing_status").default("pending"), // 'pending', 'processing', 'completed', 'failed'

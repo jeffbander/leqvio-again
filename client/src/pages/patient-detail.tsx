@@ -38,7 +38,8 @@ import {
   Copy,
   ChevronDown,
   ChevronUp,
-  Clipboard
+  Clipboard,
+  Download
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { EpicInsuranceExtractor } from '@/components/EpicInsuranceExtractor'
@@ -992,6 +993,39 @@ export default function PatientDetail() {
 
   const handleViewDocument = (doc: PatientDocument) => {
     setViewedDocument(doc)
+  }
+
+  const handleDownloadDocument = async (documentId: number, fileName: string) => {
+    try {
+      const response = await fetch(`/api/patients/${patientId}/documents/${documentId}/download`)
+      if (!response.ok) {
+        throw new Error('Failed to download document')
+      }
+      
+      // Create blob from response
+      const blob = await response.blob()
+      
+      // Create download link
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = fileName || 'document'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+      
+      toast({
+        title: "Success",
+        description: "Document downloaded successfully"
+      })
+    } catch (error) {
+      toast({
+        title: "Error", 
+        description: "Failed to download document",
+        variant: "destructive"
+      })
+    }
   }
 
   const handleDeleteDocument = (documentId: number) => {
@@ -2083,6 +2117,14 @@ export default function PatientDetail() {
                       >
                         <Eye className="h-4 w-4 mr-1" />
                         View
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDownloadDocument(doc.id, doc.fileName)}
+                      >
+                        <Download className="h-4 w-4 mr-1" />
+                        Download
                       </Button>
                       <Button
                         size="sm"

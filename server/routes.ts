@@ -3201,6 +3201,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Download original patient document
+  app.get('/api/patients/:id/documents/:documentId/download', async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+      
+      const patientId = parseInt(req.params.id);
+      const documentId = parseInt(req.params.documentId);
+      
+      // Verify patient belongs to organization
+      const patient = await storage.getPatient(patientId, user.currentOrganizationId);
+      if (!patient) {
+        return res.status(404).json({ error: 'Patient not found' });
+      }
+      
+      // Get the document
+      const documents = await storage.getPatientDocuments(patientId);
+      const document = documents.find(doc => doc.id === documentId);
+      
+      if (!document) {
+        return res.status(404).json({ error: 'Document not found' });
+      }
+      
+      if (!document.fileContent) {
+        return res.status(404).json({ error: 'Original file content not available' });
+      }
+      
+      // Convert base64 back to buffer
+      const fileBuffer = Buffer.from(document.fileContent, 'base64');
+      
+      // Set appropriate headers
+      res.set({
+        'Content-Type': document.mimeType || 'application/octet-stream',
+        'Content-Length': fileBuffer.length.toString(),
+        'Content-Disposition': `attachment; filename="${document.fileName || 'document'}"`,
+        'Cache-Control': 'private, no-cache'
+      });
+      
+      res.send(fileBuffer);
+    } catch (error) {
+      console.error('Error downloading patient document:', error);
+      res.status(500).json({ error: 'Failed to download document' });
+    }
+  });
+
   // Delete patient document
   app.delete('/api/patients/:id/documents/:documentId', async (req, res) => {
     try {
@@ -3463,12 +3515,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: 'User not authenticated or not associated with an organization' });
       }
 
-      // Create document record immediately with pending status
+      // Create document record immediately with pending status and file content
       const document = await storage.createPatientDocument({
         patientId,
         documentType,
         fileName: file.originalname,
         fileUrl: '', // In production, upload to cloud storage
+        fileContent: file.buffer.toString('base64'), // Store original file as base64
+        fileSize: file.buffer.length,
+        mimeType: file.mimetype,
         extractedData: '',
         metadata: {
           contentType: file.mimetype,
