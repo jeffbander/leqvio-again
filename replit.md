@@ -52,7 +52,7 @@ Providerloop Chains is a comprehensive patient management system designed to str
 - Enhanced document upload layout: Reorganized success screen document upload options from 3-column to 4-column grid (responsive: 1 column on mobile, 2 on tablet, 4 on desktop) to accommodate new PDF upload functionality alongside existing insurance and clinical note options.
 - Fixed PDF processing system: Resolved issue where Mistral AI was extracting PDF metadata instead of actual form content. Enhanced prompts now specifically filter out technical PDF information (ReportLab metadata, timestamps, generic placeholders) and focus on visible form data. Added OpenAI fallback extraction when Mistral returns censored placeholder names. System now correctly extracts real patient names from LEQVIO forms instead of generating "NEEDS_REVIEW" placeholders.
 - Fixed LEQVIO field mapping bug: Corrected incorrect field assignments where patient names appeared under enrollment date and dates under copay ID number. Now properly maps subscriber→Patient ID, effective_from→Enrollment Date, subscriber_id→Copay ID Number, coverage_status→Group Number across all extraction methods (Epic screenshots, insurance cards, text extraction).
-- Email sender configuration: Changed all system emails to send from noreply@providerloop.com instead of response@providerloop.com for better email deliverability and compliance with email service provider requirements.
+- Email sender configuration: Reverted to using response@providerloop.com as sender email address since it's already verified in SendGrid and working properly.
 
 ## System Architecture
 
