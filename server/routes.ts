@@ -2372,7 +2372,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           const emailData = {
             to: recipientEmail,
-            from: 'response@providerloop.com', // Using verified sender email
+            from: 'noreply@providerloop.com', // Using verified sender email
             subject: 'LEQVIO Patient Registration Form',
             text: `Patient registration for ${newPatient.firstName} ${newPatient.lastName} has been completed. Please find the signed enrollment form attached.`,
             html: `
@@ -2414,7 +2414,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.error('SendGrid API key authentication failed - check SENDGRID_API_KEY');
           }
           if (emailError.code === 403) {
-            console.error('SendGrid sender verification issue - check if response@providerloop.com is verified');
+            console.error('SendGrid sender verification issue - check if noreply@providerloop.com is verified');
           }
           
           // Continue even if email fails
@@ -2447,7 +2447,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const emailData = {
         to: to,
-        from: 'response@providerloop.com',
+        from: 'noreply@providerloop.com',
         subject: subject,
         text: message,
         html: `<p>${message}</p><p><strong>Sent at:</strong> ${new Date().toLocaleString()}</p>`
@@ -2475,7 +2475,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         errorMessage = 'SendGrid API authentication failed - check API key';
         debugInfo.issue = 'invalid_api_key';
       } else if (error.code === 403) {
-        errorMessage = 'Sender verification issue - check if response@providerloop.com is verified in SendGrid';
+        errorMessage = 'Sender verification issue - check if noreply@providerloop.com is verified in SendGrid';
         debugInfo.issue = 'sender_verification';
       } else if (error.response?.body?.errors) {
         errorMessage = error.response.body.errors[0]?.message || errorMessage;
