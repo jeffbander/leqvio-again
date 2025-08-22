@@ -2352,6 +2352,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Generate and send PDF via SendGrid
         try {
+          console.log(`Attempting to send email to: ${recipientEmail}`);
+          console.log('SendGrid API Key exists:', !!process.env.SENDGRID_API_KEY);
+          
           // Generate PDF
           const pdfData = {
             ...patientInfo,
@@ -2359,13 +2362,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             providerSignatureData: providerSignatureData,
             signatureDate: new Date().toLocaleDateString()
           };
+          
+          console.log('Generating PDF for patient:', newPatient.firstName, newPatient.lastName);
           const pdfBuffer = await generateLEQVIOPDF(pdfData);
+          console.log('PDF generated successfully, size:', pdfBuffer.length, 'bytes');
           
           const sgMail = (await import('@sendgrid/mail')).default;
           sgMail.setApiKey(process.env.SENDGRID_API_KEY!);
           
-          // Send email with PDF attachment
-          await sgMail.send({
+          const emailData = {
             to: recipientEmail,
             from: 'response@providerloop.com', // Using verified sender email
             subject: 'LEQVIO Patient Registration Form',
@@ -2390,12 +2395,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 disposition: 'attachment'
               }
             ]
-          });
+          };
+          
+          console.log('Sending email via SendGrid...');
+          const emailResult = await sgMail.send(emailData);
+          console.log('Email sent successfully!', emailResult[0].statusCode);
           
           await storage.updateESignatureFormEmailStatus(formRecord.id, recipientEmail);
+          console.log('Email status updated in database');
+          
         } catch (emailError: any) {
           console.error('Failed to send email:', emailError);
           console.error('SendGrid error details:', emailError?.response?.body?.errors || 'No additional error details');
+          console.error('Full error object:', JSON.stringify(emailError, null, 2));
+          
+          // If it's a SendGrid authentication error, provide specific guidance
+          if (emailError.code === 401) {
+            console.error('SendGrid API key authentication failed - check SENDGRID_API_KEY');
+          }
+          if (emailError.code === 403) {
+            console.error('SendGrid sender verification issue - check if response@providerloop.com is verified');
+          }
+          
           // Continue even if email fails
         }
       }
@@ -2406,6 +2427,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error creating patient:', error);
       res.status(500).json({ error: 'Failed to create patient' });
+    }
+  });
+
+  // Test email endpoint for debugging SendGrid issues
+  app.post('/api/test-email', async (req, res) => {
+    try {
+      const { to, subject = 'Test Email', message = 'This is a test email from the LEQVIO system.' } = req.body;
+      
+      if (!to) {
+        return res.status(400).json({ error: 'Recipient email address is required' });
+      }
+      
+      console.log('Testing email sending to:', to);
+      console.log('SendGrid API Key exists:', !!process.env.SENDGRID_API_KEY);
+      
+      const sgMail = (await import('@sendgrid/mail')).default;
+      sgMail.setApiKey(process.env.SENDGRID_API_KEY!);
+      
+      const emailData = {
+        to: to,
+        from: 'response@providerloop.com',
+        subject: subject,
+        text: message,
+        html: `<p>${message}</p><p><strong>Sent at:</strong> ${new Date().toLocaleString()}</p>`
+      };
+      
+      console.log('Sending test email...');
+      const result = await sgMail.send(emailData);
+      console.log('Test email sent successfully!', result[0].statusCode);
+      
+      res.json({ 
+        success: true, 
+        message: 'Test email sent successfully',
+        statusCode: result[0].statusCode,
+        recipient: to
+      });
+      
+    } catch (error: any) {
+      console.error('Test email failed:', error);
+      console.error('SendGrid error details:', error?.response?.body?.errors || 'No additional error details');
+      
+      let errorMessage = 'Failed to send test email';
+      let debugInfo: any = {};
+      
+      if (error.code === 401) {
+        errorMessage = 'SendGrid API authentication failed - check API key';
+        debugInfo.issue = 'invalid_api_key';
+      } else if (error.code === 403) {
+        errorMessage = 'Sender verification issue - check if response@providerloop.com is verified in SendGrid';
+        debugInfo.issue = 'sender_verification';
+      } else if (error.response?.body?.errors) {
+        errorMessage = error.response.body.errors[0]?.message || errorMessage;
+        debugInfo.sendgridErrors = error.response.body.errors;
+      }
+      
+      res.status(500).json({ 
+        success: false,
+        error: errorMessage,
+        debug: debugInfo,
+        fullError: error.message
+      });
     }
   });
 
