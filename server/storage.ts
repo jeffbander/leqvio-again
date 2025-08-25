@@ -793,6 +793,12 @@ export class DatabaseStorage implements IStorage {
     }
     // If authStatus was manually provided, use it as-is (don't override)
 
+    // Check if auth status is being set to "Denied" and automatically set schedule status to "Pending Auth"
+    // Only override if schedule status is not being explicitly set in this update
+    if (patient.authStatus === "Denied" && patient.scheduleStatus === undefined) {
+      patient.scheduleStatus = "Pending Auth";
+    }
+
     const [updatedPatient] = await db
       .update(patients)
       .set({ ...patient, updatedAt: new Date() })
