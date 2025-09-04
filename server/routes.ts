@@ -4008,65 +4008,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         throw new Error(`AIGENTS API error: ${aigentsResponse.statusText} - ${errorText}`);
       }
 
-      const aigentsResult = await aigentsResponse.json() as any;
-      console.log('AIGENTS Response Body:', JSON.stringify(aigentsResult, null, 2));
+      // AIGENTS returns text response, not JSON - use same extraction method as working triggerAIGENTSAutomation
+      const aigentsResult = await aigentsResponse.text();
+      console.log('AIGENTS Response Body:', aigentsResult);
       
-      // Extract the AIGENTS Chain Run ID from the response - try multiple possible locations
+      // Extract Chain Run ID from text response using regex (same as aigents-integration-package.js)
       let chainRunId = '';
-      
-      console.log('AIGENTS Response for Chain Run ID extraction:', JSON.stringify(aigentsResult, null, 2));
-      
-      // Try multiple possible locations for chain run ID
-      const possibleChainRunIdPaths = [
-        // Original nested structure
-        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.ChainRun_ID,
-        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.["Chain Run ID"],
-        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.chainRunId,
-        // Direct on response
-        () => aigentsResult.chainRunId,
-        () => aigentsResult["Chain Run ID"],
-        () => aigentsResult.ChainRun_ID,
-        () => aigentsResult.chainRun_ID,
-        // In data object
-        () => aigentsResult.data?.chainRunId,
-        () => aigentsResult.data?.["Chain Run ID"],
-        () => aigentsResult.data?.ChainRun_ID,
-        // In result object
-        () => aigentsResult.result?.chainRunId,
-        () => aigentsResult.result?.["Chain Run ID"],
-        () => aigentsResult.result?.ChainRun_ID,
-        // In first level of batchResults
-        () => aigentsResult.batchResults?.[0]?.chainRunId,
-        () => aigentsResult.batchResults?.[0]?.["Chain Run ID"],
-        () => aigentsResult.batchResults?.[0]?.ChainRun_ID
-      ];
-      
-      // Try each possible path
-      for (const getChainRunId of possibleChainRunIdPaths) {
-        try {
-          const foundId = getChainRunId();
-          if (foundId && typeof foundId === 'string' && foundId.trim()) {
-            chainRunId = foundId.trim();
-            console.log('AIGENTS Chain Run ID found:', chainRunId);
-            break;
-          }
-        } catch (e) {
-          // Continue to next path
+      try {
+        const chainRunMatch = aigentsResult.match(/"ChainRun_ID"\s*:\s*"([^"]+)"/);
+        if (chainRunMatch) {
+          chainRunId = chainRunMatch[1];
+          console.log('AIGENTS Chain Run ID found via regex:', chainRunId);
+        } else {
+          console.log('No ChainRun_ID found in AIGENTS response text');
+          console.log('Response sample:', aigentsResult.substring(0, 500) + '...');
         }
-      }
-      
-      // If still no chain run ID found, log all keys for debugging
-      if (!chainRunId) {
-        console.log('No chain run ID found! Available response keys:', Object.keys(aigentsResult || {}));
-        if (aigentsResult.batchResults?.[0]) {
-          console.log('batchResults[0] keys:', Object.keys(aigentsResult.batchResults[0]));
-          if (aigentsResult.batchResults[0].data) {
-            console.log('batchResults[0].data keys:', Object.keys(aigentsResult.batchResults[0].data));
-            if (aigentsResult.batchResults[0].data.Rows?.[0]) {
-              console.log('batchResults[0].data.Rows[0] keys:', Object.keys(aigentsResult.batchResults[0].data.Rows[0]));
-            }
-          }
-        }
+      } catch (e) {
+        console.log('Could not extract ChainRun_ID from response:', e.message);
       }
       
       console.log('Final AIGENTS Chain Run ID:', chainRunId || 'NOT FOUND');
@@ -4081,7 +4039,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         chainName: 'leqvio_app',
         email: patient.email || 'noemail@providerloop.com',
         status: 'triggered',
-        response: JSON.stringify(aigentsResult),
+        response: aigentsResult, // Store text response directly
         requestData: aigentsPayload,
         uniqueId: finalUniqueId, // Use AIGENTS chain run ID if found, otherwise fallback
         patientId: patientId, // Link to patient record
@@ -4320,66 +4278,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         throw new Error(`AIGENTS API error: ${aigentsResponse.statusText} - ${errorText}`);
       }
 
-      const aigentsResult = await aigentsResponse.json() as any;
-      console.log('Denial AI AIGENTS Response Body:', JSON.stringify(aigentsResult, null, 2));
+      // AIGENTS returns text response, not JSON - use same extraction method as working triggerAIGENTSAutomation
+      const aigentsResult = await aigentsResponse.text();
+      console.log('Denial AI AIGENTS Response Body:', aigentsResult);
       
-      // Extract the AIGENTS Chain Run ID from the response - try multiple possible locations
+      // Extract Chain Run ID from text response using regex (same as aigents-integration-package.js)
       let chainRunId = '';
       
-      console.log('Denial AI AIGENTS Response for Chain Run ID extraction:', JSON.stringify(aigentsResult, null, 2));
-      
-      // Try multiple possible locations for chain run ID (same as LEQVIO app)
-      const possibleChainRunIdPaths = [
-        // Original nested structure
-        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.ChainRun_ID,
-        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.["Chain Run ID"],
-        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.chainRunId,
-        // Direct on response
-        () => aigentsResult.chainRunId,
-        () => aigentsResult["Chain Run ID"],
-        () => aigentsResult.ChainRun_ID,
-        () => aigentsResult.chainRun_ID,
-        // In data object
-        () => aigentsResult.data?.chainRunId,
-        () => aigentsResult.data?.["Chain Run ID"],
-        () => aigentsResult.data?.ChainRun_ID,
-        // In result object
-        () => aigentsResult.result?.chainRunId,
-        () => aigentsResult.result?.["Chain Run ID"],
-        () => aigentsResult.result?.ChainRun_ID,
-        // In first level of batchResults
-        () => aigentsResult.batchResults?.[0]?.chainRunId,
-        () => aigentsResult.batchResults?.[0]?.["Chain Run ID"],
-        () => aigentsResult.batchResults?.[0]?.ChainRun_ID
-      ];
-      
-      // Try each possible path
-      for (const getChainRunId of possibleChainRunIdPaths) {
-        try {
-          const foundId = getChainRunId();
-          if (foundId && typeof foundId === 'string' && foundId.trim()) {
-            chainRunId = foundId.trim();
-            console.log('Denial AI AIGENTS Chain Run ID found:', chainRunId);
-            break;
-          }
-        } catch (e) {
-          // Continue to next path
+      console.log('Denial AI AIGENTS Response for Chain Run ID extraction');
+      try {
+        const chainRunMatch = aigentsResult.match(/"ChainRun_ID"\s*:\s*"([^"]+)"/);
+        if (chainRunMatch) {
+          chainRunId = chainRunMatch[1];
+          console.log('Denial AI AIGENTS Chain Run ID found via regex:', chainRunId);
+        } else {
+          console.log('Denial AI: No ChainRun_ID found in AIGENTS response text');
+          console.log('Denial AI Response sample:', aigentsResult.substring(0, 500) + '...');
         }
+      } catch (e) {
+        console.log('Denial AI: Could not extract ChainRun_ID from response:', e.message);
       }
       
-      // If still no chain run ID found, log all keys for debugging
-      if (!chainRunId) {
-        console.log('Denial AI: No chain run ID found! Available response keys:', Object.keys(aigentsResult || {}));
-        if (aigentsResult.batchResults?.[0]) {
-          console.log('Denial AI batchResults[0] keys:', Object.keys(aigentsResult.batchResults[0]));
-          if (aigentsResult.batchResults[0].data) {
-            console.log('Denial AI batchResults[0].data keys:', Object.keys(aigentsResult.batchResults[0].data));
-            if (aigentsResult.batchResults[0].data.Rows?.[0]) {
-              console.log('Denial AI batchResults[0].data.Rows[0] keys:', Object.keys(aigentsResult.batchResults[0].data.Rows[0]));
-            }
-          }
-        }
-      }
       
       console.log('Final Denial AI AIGENTS Chain Run ID:', chainRunId || 'NOT FOUND');
       
@@ -4393,7 +4312,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         chainName: 'Denial_AI',
         email: patient.email || 'noemail@providerloop.com',
         status: 'triggered',
-        response: JSON.stringify(aigentsResult),
+        response: aigentsResult, // Store text response directly
         requestData: aigentsPayload,
         uniqueId: finalUniqueId, // Use AIGENTS chain run ID if found, otherwise fallback
         patientId: patientId,
