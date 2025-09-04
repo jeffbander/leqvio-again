@@ -1,0 +1,28 @@
+{
+  "run_email": "jeffrey.Bander@providerloop.com",
+  "source_id": "Tester_Testy__0011_11_11",
+  "chain_to_run": "LEQVIO_app",
+  "starting_variables": {
+    "Patient_ID": "49",
+    "Ordering_MD": "Victoria Kazickas, PA\t",
+    "Patient_DOB": "0011-11-11",
+    "Patient_Email": "Notifications@providerloop.com",
+    "Patient_Address": "180 east end ave",
+    "Patient_LastName": "Tester",
+    "Patient_Diagnosis": "E78.01, Z79.899",
+    "Patient_FirstName": "Testy",
+    "Patient_Cell_Phone": "6465565559",
+    "Patient_Home_Phone": "",
+    "Patient_Primary_Plan": "UMR MT SINAI EMPLOYEE",
+    "Patient_Clinical_Info": "Patient Clinical Information:\nName: Testy Tester\nDate of Birth: 0011-11-11\nOrdering MD: Victoria Kazickas, PA\t\nDiagnosis: E78.01, Z79.899\nStatus: started\n\nClinical Documents (1):\n1. Document: clinical_note.txt\n   Type: clinical_note\n   Uploaded: 9/3/2025\n   Clinical Content:\n 58-year-old male with hyperlipidemia and hypertension. On atorvastatin 80 mg daily for 12 months and ezetimibe 10 mg daily for 7 months. LDL-C 151 mg/dL on 06/21/2025. No documented ASCVD events. Genetic testing not performed. Payer requires confirmed ASCVD or HeFH for coverage in this case. Application likely to be denied unless supporting documentation is provided.\n\n\nInsurance Documents (1):\n1. Document: LB Insurance Screenshot.png\n   Type: insurance_screenshot\n   Uploaded: 9/3/2025\n   Extracted Insurance Card Data:\n     Insurance Company: UNITED HEALTHCARE COMMERCIAL\n     Plan: UMR MT SINAI EMPLOYEE\n     Member ID: 20114531\n     Subscriber: abypeas, Logan MSB\n\n",
+    "Patient_Secondary_Plan": "",
+    "Patient_Primary_Group_ID": "76413549",
+    "Patient_Primary_Insurance": "UNITED HEALTHCARE COMMERCIAL",
+    "Patient_Secondary_Group_ID": "",
+    "Patient_Secondary_Insurance": "",
+    "Patient_Primary_Insurance_Number": "20114531",
+    "Patient_Secondary_Insurance_Number": ""
+  },
+  "first_step_user_input": "",
+  "human_readable_record": "LEQVIO_app processing for patient Testy Tester"
+}
