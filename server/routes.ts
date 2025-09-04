@@ -1007,14 +1007,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Handle AIGENTS field names
       const chainRunId = payload.chainRunId || payload["Chain Run ID"] || payload.ChainRun_ID;
-      const agentResponse = payload.agentResponse || payload.output || payload.response;
-      const agentName = payload.agentName || payload.agent_name || 'AIGENTS System';
+      
+      // Enhanced response data extraction - try multiple common field names (same as aigents-integration-package.js)
+      let agentResponse = "Webhook received (no response content)";
+      const responseFields = [
+        'agentResponse', 'summ', 'summary', 'response', 'content', 'result', 'output',
+        'Pre Pre Chart V2', 'Pre_Pre_Chart_V2', 'chainOutput', 'automationResult',
+        'Chain_Output', 'Run_Output', 'Final_Output', 'Generated_Content',
+        'Patient_Summary', 'Clinical_Summary', 'Analysis_Result', 'Processing_Result',
+        'Denial_Appeal_Letter', 'letter_of_medical_necessity', 'lettofneed', 'letterOfNeed'
+      ];
+      
+      // Try to find response data in any of these fields
+      for (const field of responseFields) {
+        if (payload[field] && payload[field].toString().trim() && 
+            payload[field] !== "null" && payload[field] !== "undefined") {
+          agentResponse = payload[field].toString();
+          console.log(`Found response data in field: ${field}`);
+          console.log(`Response content length: ${agentResponse.length}`);
+          console.log(`Response preview: ${agentResponse.substring(0, 200)}...`);
+          break;
+        }
+      }
+      
+      // If still no response found, collect all non-empty string fields as potential responses
+      if (agentResponse === "Webhook received (no response content)") {
+        const potentialResponses = [];
+        Object.entries(payload).forEach(([key, value]) => {
+          if (typeof value === 'string' && value.trim() && value.length > 10 && 
+              !key.toLowerCase().includes('id') && !key.toLowerCase().includes('date') &&
+              !key.toLowerCase().includes('time') && !key.toLowerCase().includes('email')) {
+            potentialResponses.push(`${key}: ${value}`);
+          }
+        });
+        
+        if (potentialResponses.length > 0) {
+          agentResponse = potentialResponses.join('\n\n');
+          console.log(`Using combined response from ${potentialResponses.length} fields`);
+        }
+      }
+      
+      const agentName = payload.agentName || payload.agent_name || payload.Agent_Name || payload.agent || 'AIGENTS System';
       
       console.log('Agent webhook received:', { 
         chainRunId, 
-        hasResponse: !!agentResponse,
+        hasResponse: !!agentResponse && agentResponse !== "Webhook received (no response content)",
         agentName,
+        agentResponseLength: agentResponse?.length || 0,
         payload: JSON.stringify(payload, null, 2)
+      });
+      
+      console.log('DEBUGGING: Available payload fields:', Object.keys(payload));
+      console.log('DEBUGGING: Checking each response field...');
+      responseFields.forEach(field => {
+        if (payload[field]) {
+          console.log(`DEBUGGING: Found field ${field} with content: ${payload[field].toString().substring(0, 100)}...`);
+        }
       });
       
       if (!chainRunId) {
