@@ -4038,35 +4038,94 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const aigentsResult = await aigentsResponse.json() as any;
       console.log('AIGENTS Response Body:', JSON.stringify(aigentsResult, null, 2));
       
-      // Extract the AIGENTS Chain Run ID from the response
+      // Extract the AIGENTS Chain Run ID from the response - try multiple possible locations
       let chainRunId = '';
-      if (aigentsResult.batchResults && aigentsResult.batchResults[0] && 
-          aigentsResult.batchResults[0].data && aigentsResult.batchResults[0].data.Rows && 
-          aigentsResult.batchResults[0].data.Rows[0]) {
-        chainRunId = aigentsResult.batchResults[0].data.Rows[0].ChainRun_ID || '';
+      
+      console.log('AIGENTS Response for Chain Run ID extraction:', JSON.stringify(aigentsResult, null, 2));
+      
+      // Try multiple possible locations for chain run ID
+      const possibleChainRunIdPaths = [
+        // Original nested structure
+        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.ChainRun_ID,
+        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.["Chain Run ID"],
+        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.chainRunId,
+        // Direct on response
+        () => aigentsResult.chainRunId,
+        () => aigentsResult["Chain Run ID"],
+        () => aigentsResult.ChainRun_ID,
+        () => aigentsResult.chainRun_ID,
+        // In data object
+        () => aigentsResult.data?.chainRunId,
+        () => aigentsResult.data?.["Chain Run ID"],
+        () => aigentsResult.data?.ChainRun_ID,
+        // In result object
+        () => aigentsResult.result?.chainRunId,
+        () => aigentsResult.result?.["Chain Run ID"],
+        () => aigentsResult.result?.ChainRun_ID,
+        // In first level of batchResults
+        () => aigentsResult.batchResults?.[0]?.chainRunId,
+        () => aigentsResult.batchResults?.[0]?.["Chain Run ID"],
+        () => aigentsResult.batchResults?.[0]?.ChainRun_ID
+      ];
+      
+      // Try each possible path
+      for (const getChainRunId of possibleChainRunIdPaths) {
+        try {
+          const foundId = getChainRunId();
+          if (foundId && typeof foundId === 'string' && foundId.trim()) {
+            chainRunId = foundId.trim();
+            console.log('AIGENTS Chain Run ID found:', chainRunId);
+            break;
+          }
+        } catch (e) {
+          // Continue to next path
+        }
       }
       
-      console.log('AIGENTS Chain Run ID:', chainRunId);
+      // If still no chain run ID found, log all keys for debugging
+      if (!chainRunId) {
+        console.log('No chain run ID found! Available response keys:', Object.keys(aigentsResult || {}));
+        if (aigentsResult.batchResults?.[0]) {
+          console.log('batchResults[0] keys:', Object.keys(aigentsResult.batchResults[0]));
+          if (aigentsResult.batchResults[0].data) {
+            console.log('batchResults[0].data keys:', Object.keys(aigentsResult.batchResults[0].data));
+            if (aigentsResult.batchResults[0].data.Rows?.[0]) {
+              console.log('batchResults[0].data.Rows[0] keys:', Object.keys(aigentsResult.batchResults[0].data.Rows[0]));
+            }
+          }
+        }
+      }
       
-      // Log the automation for tracking with the AIGENTS chain run ID
+      console.log('Final AIGENTS Chain Run ID:', chainRunId || 'NOT FOUND');
+      
+      // Create automation log with proper chain run ID tracking
+      const finalUniqueId = chainRunId || uniqueId;
+      console.log('Creating automation log with uniqueId:', finalUniqueId);
+      console.log('chainRunId from AIGENTS:', chainRunId);
+      console.log('fallback uniqueId:', uniqueId);
+      
       await storage.createAutomationLog({
         chainName: 'leqvio_app',
         email: patient.email || 'noemail@providerloop.com',
         status: 'triggered',
         response: JSON.stringify(aigentsResult),
         requestData: aigentsPayload,
-        uniqueId: chainRunId || uniqueId, // Use AIGENTS chain run ID as the tracking ID
+        uniqueId: finalUniqueId, // Use AIGENTS chain run ID if found, otherwise fallback
         patientId: patientId, // Link to patient record
         timestamp: new Date()
       });
+      
+      console.log('Automation log created successfully with uniqueId:', finalUniqueId);
 
       console.log('AIGENTS chain triggered for patient:', patient.id);
       
       res.json({ 
         success: true, 
         message: 'Patient data processed and sent to AIGENTS',
-        chainRunId: chainRunId,
-        uniqueId: uniqueId,
+        chainRunId: chainRunId || null,
+        uniqueId: finalUniqueId,
+        fallbackId: uniqueId,
+        chainRunIdFound: !!chainRunId,
         documentsProcessed: {
           insurance: insuranceDocuments.length,
           clinical: clinicalDocuments.length
@@ -4291,35 +4350,94 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const aigentsResult = await aigentsResponse.json() as any;
       console.log('Denial AI AIGENTS Response Body:', JSON.stringify(aigentsResult, null, 2));
       
-      // Extract the AIGENTS Chain Run ID from the response
+      // Extract the AIGENTS Chain Run ID from the response - try multiple possible locations
       let chainRunId = '';
-      if (aigentsResult.batchResults && aigentsResult.batchResults[0] && 
-          aigentsResult.batchResults[0].data && aigentsResult.batchResults[0].data.Rows && 
-          aigentsResult.batchResults[0].data.Rows[0]) {
-        chainRunId = aigentsResult.batchResults[0].data.Rows[0].ChainRun_ID || '';
+      
+      console.log('Denial AI AIGENTS Response for Chain Run ID extraction:', JSON.stringify(aigentsResult, null, 2));
+      
+      // Try multiple possible locations for chain run ID (same as LEQVIO app)
+      const possibleChainRunIdPaths = [
+        // Original nested structure
+        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.ChainRun_ID,
+        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.["Chain Run ID"],
+        () => aigentsResult.batchResults?.[0]?.data?.Rows?.[0]?.chainRunId,
+        // Direct on response
+        () => aigentsResult.chainRunId,
+        () => aigentsResult["Chain Run ID"],
+        () => aigentsResult.ChainRun_ID,
+        () => aigentsResult.chainRun_ID,
+        // In data object
+        () => aigentsResult.data?.chainRunId,
+        () => aigentsResult.data?.["Chain Run ID"],
+        () => aigentsResult.data?.ChainRun_ID,
+        // In result object
+        () => aigentsResult.result?.chainRunId,
+        () => aigentsResult.result?.["Chain Run ID"],
+        () => aigentsResult.result?.ChainRun_ID,
+        // In first level of batchResults
+        () => aigentsResult.batchResults?.[0]?.chainRunId,
+        () => aigentsResult.batchResults?.[0]?.["Chain Run ID"],
+        () => aigentsResult.batchResults?.[0]?.ChainRun_ID
+      ];
+      
+      // Try each possible path
+      for (const getChainRunId of possibleChainRunIdPaths) {
+        try {
+          const foundId = getChainRunId();
+          if (foundId && typeof foundId === 'string' && foundId.trim()) {
+            chainRunId = foundId.trim();
+            console.log('Denial AI AIGENTS Chain Run ID found:', chainRunId);
+            break;
+          }
+        } catch (e) {
+          // Continue to next path
+        }
       }
       
-      console.log('Denial AI AIGENTS Chain Run ID:', chainRunId);
+      // If still no chain run ID found, log all keys for debugging
+      if (!chainRunId) {
+        console.log('Denial AI: No chain run ID found! Available response keys:', Object.keys(aigentsResult || {}));
+        if (aigentsResult.batchResults?.[0]) {
+          console.log('Denial AI batchResults[0] keys:', Object.keys(aigentsResult.batchResults[0]));
+          if (aigentsResult.batchResults[0].data) {
+            console.log('Denial AI batchResults[0].data keys:', Object.keys(aigentsResult.batchResults[0].data));
+            if (aigentsResult.batchResults[0].data.Rows?.[0]) {
+              console.log('Denial AI batchResults[0].data.Rows[0] keys:', Object.keys(aigentsResult.batchResults[0].data.Rows[0]));
+            }
+          }
+        }
+      }
       
-      // Log the automation for tracking with the AIGENTS chain run ID
+      console.log('Final Denial AI AIGENTS Chain Run ID:', chainRunId || 'NOT FOUND');
+      
+      // Create automation log with proper chain run ID tracking
+      const finalUniqueId = chainRunId || uniqueId;
+      console.log('Creating Denial AI automation log with uniqueId:', finalUniqueId);
+      console.log('Denial AI chainRunId from AIGENTS:', chainRunId);
+      console.log('Denial AI fallback uniqueId:', uniqueId);
+      
       await storage.createAutomationLog({
         chainName: 'Denial_AI',
         email: patient.email || 'noemail@providerloop.com',
         status: 'triggered',
         response: JSON.stringify(aigentsResult),
         requestData: aigentsPayload,
-        uniqueId: chainRunId || uniqueId,
+        uniqueId: finalUniqueId, // Use AIGENTS chain run ID if found, otherwise fallback
         patientId: patientId,
         timestamp: new Date()
       });
+      
+      console.log('Denial AI automation log created successfully with uniqueId:', finalUniqueId);
 
       console.log('Denial AI chain triggered for patient:', patient.id);
       
       res.json({ 
         success: true, 
         message: 'Denial AI analysis started successfully',
-        chainRunId: chainRunId,
-        uniqueId: uniqueId,
+        chainRunId: chainRunId || null,
+        uniqueId: finalUniqueId,
+        fallbackId: uniqueId,
+        chainRunIdFound: !!chainRunId,
         documentsProcessed: {
           insurance: insuranceDocuments.length,
           clinical: clinicalDocuments.length
