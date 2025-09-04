@@ -34,7 +34,7 @@ import {
   type InsertAppointment
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, gte, and } from "drizzle-orm";
+import { eq, desc, gte, gt, and } from "drizzle-orm";
 
 export interface IStorage {
   // Organization management
@@ -457,21 +457,57 @@ export class DatabaseStorage implements IStorage {
     console.log(`[STORAGE] - agentName: ${agentName}`);
     
     try {
-      // First check if the automation log exists
-      const existingLog = await db
+      // First check if the automation log exists by exact uniqueId match
+      let existingLog = await db
         .select()
         .from(automationLogs)
         .where(eq(automationLogs.uniqueId, uniqueId))
         .limit(1);
       
-      console.log(`[STORAGE] Found ${existingLog.length} matching logs for uniqueId: ${uniqueId}`);
+      console.log(`[STORAGE] Found ${existingLog.length} matching logs for exact uniqueId: ${uniqueId}`);
+      
+      // If no exact match found, try fallback strategies
+      if (existingLog.length === 0) {
+        console.log(`[STORAGE] No exact match found for uniqueId: ${uniqueId}`);
+        console.log(`[STORAGE] Attempting fallback matching strategies...`);
+        
+        // Strategy 1: Find any incomplete automation logs (most recent first)
+        // Start with any incomplete logs, then try recent ones if needed
+        let recentLogs = await db
+          .select()
+          .from(automationLogs)
+          .where(eq(automationLogs.isCompleted, false))
+          .orderBy(desc(automationLogs.timestamp))
+          .limit(5);
+        
+        // If no incomplete logs, try any recent logs (within last 24 hours)
+        if (recentLogs.length === 0) {
+          const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+          recentLogs = await db
+            .select()
+            .from(automationLogs)
+            .where(gt(automationLogs.timestamp, oneDayAgo))
+            .orderBy(desc(automationLogs.timestamp))
+            .limit(5);
+        }
+        
+        console.log(`[STORAGE] Found ${recentLogs.length} incomplete/recent logs for fallback matching`);
+        
+        if (recentLogs.length > 0) {
+          // Use the most recent incomplete log as the likely match
+          existingLog = [recentLogs[0]];
+          console.log(`[STORAGE] Using fallback match - most recent incomplete log:`);
+          console.log(`[STORAGE] - ID: ${recentLogs[0].id}, uniqueId: ${recentLogs[0].uniqueId}, chainName: ${recentLogs[0].chainName}`);
+          console.log(`[STORAGE] - Original webhook uniqueId: ${uniqueId}, matched log uniqueId: ${recentLogs[0].uniqueId}`);
+        }
+      }
       
       if (existingLog.length === 0) {
-        console.log(`[STORAGE] ERROR: No automation log found with uniqueId: ${uniqueId}`);
+        console.log(`[STORAGE] ERROR: No automation log found with uniqueId: ${uniqueId} and no fallback match found`);
         console.log(`[STORAGE] Available logs in database:`);
-        const allLogs = await db.select({ id: automationLogs.id, uniqueId: automationLogs.uniqueId, chainName: automationLogs.chainName }).from(automationLogs);
+        const allLogs = await db.select({ id: automationLogs.id, uniqueId: automationLogs.uniqueId, chainName: automationLogs.chainName, isCompleted: automationLogs.isCompleted, timestamp: automationLogs.timestamp }).from(automationLogs);
         allLogs.forEach(log => {
-          console.log(`[STORAGE] - ID: ${log.id}, uniqueId: ${log.uniqueId}, chainName: ${log.chainName}`);
+          console.log(`[STORAGE] - ID: ${log.id}, uniqueId: ${log.uniqueId}, chainName: ${log.chainName}, completed: ${log.isCompleted}, timestamp: ${log.timestamp}`);
         });
         return null;
       }
@@ -481,6 +517,9 @@ export class DatabaseStorage implements IStorage {
       
       console.log(`[STORAGE] Updating with chainType: ${chainType}, isCompleted: true`);
       console.log(`[STORAGE] webhookPayload:`, JSON.stringify(webhookPayload, null, 2));
+      
+      // Use the actual log ID for update (in case we used fallback matching)
+      const logToUpdate = existingLog[0];
       
       const [updatedLog] = await db
         .update(automationLogs)
@@ -492,7 +531,7 @@ export class DatabaseStorage implements IStorage {
           chainType,
           isCompleted: true, // Mark as completed when webhook received
         })
-        .where(eq(automationLogs.uniqueId, uniqueId))
+        .where(eq(automationLogs.id, logToUpdate.id))
         .returning();
       
       console.log(`[STORAGE] Successfully updated automation log:`);
