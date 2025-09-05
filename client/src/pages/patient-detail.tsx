@@ -835,10 +835,12 @@ export default function PatientDetail() {
       primaryPlan: patient.primaryPlan || '',
       primaryInsuranceNumber: patient.primaryInsuranceNumber || '',
       primaryGroupId: patient.primaryGroupId || '',
+      primaryInsuranceLastVerified: patient.primaryInsuranceLastVerified ? new Date(patient.primaryInsuranceLastVerified).toISOString().split('T')[0] : '',
       secondaryInsurance: patient.secondaryInsurance || '',
       secondaryPlan: patient.secondaryPlan || '',
       secondaryInsuranceNumber: patient.secondaryInsuranceNumber || '',
       secondaryGroupId: patient.secondaryGroupId || '',
+      secondaryInsuranceLastVerified: patient.secondaryInsuranceLastVerified ? new Date(patient.secondaryInsuranceLastVerified).toISOString().split('T')[0] : '',
       authNumber: patient.authNumber || '',
       refNumber: patient.refNumber || '',
       startDate: patient.startDate || '',
@@ -900,10 +902,12 @@ export default function PatientDetail() {
       primaryPlan: editedData.primaryPlan,
       primaryInsuranceNumber: editedData.primaryInsuranceNumber,
       primaryGroupId: editedData.primaryGroupId,
+      primaryInsuranceLastVerified: editedData.primaryInsuranceLastVerified ? new Date(editedData.primaryInsuranceLastVerified).toISOString() : null,
       secondaryInsurance: editedData.secondaryInsurance,
       secondaryPlan: editedData.secondaryPlan,
       secondaryInsuranceNumber: editedData.secondaryInsuranceNumber,
       secondaryGroupId: editedData.secondaryGroupId,
+      secondaryInsuranceLastVerified: editedData.secondaryInsuranceLastVerified ? new Date(editedData.secondaryInsuranceLastVerified).toISOString() : null,
       authNumber: editedData.authNumber,
       refNumber: editedData.refNumber,
       startDate: editedData.startDate,
@@ -1508,7 +1512,20 @@ export default function PatientDetail() {
                       <span>{patient.primaryGroupId || 'Not provided'}</span>
                     )}
                   </div>
-                  {!isEditingInsurance && patient.primaryInsuranceLastVerified && (
+                  {isEditingInsurance ? (
+                    <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                      <span className="text-gray-500 flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        Last Verified:
+                      </span>
+                      <Input
+                        type="date"
+                        value={editedData.primaryInsuranceLastVerified || ''}
+                        onChange={(e) => setEditedData({...editedData, primaryInsuranceLastVerified: e.target.value})}
+                        className="w-40 text-xs"
+                      />
+                    </div>
+                  ) : patient.primaryInsuranceLastVerified ? (
                     <div className="flex justify-between items-center pt-2 border-t border-gray-100">
                       <span className="text-gray-500 flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
@@ -1518,7 +1535,7 @@ export default function PatientDetail() {
                         {new Date(patient.primaryInsuranceLastVerified).toLocaleDateString()}
                       </span>
                     </div>
-                  )}
+                  ) : null}
                 </div>
               </div>
               
@@ -1573,7 +1590,20 @@ export default function PatientDetail() {
                       <span>{patient.secondaryGroupId || 'Not provided'}</span>
                     )}
                   </div>
-                  {!isEditingInsurance && patient.secondaryInsuranceLastVerified && (
+                  {isEditingInsurance ? (
+                    <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                      <span className="text-gray-500 flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        Last Verified:
+                      </span>
+                      <Input
+                        type="date"
+                        value={editedData.secondaryInsuranceLastVerified || ''}
+                        onChange={(e) => setEditedData({...editedData, secondaryInsuranceLastVerified: e.target.value})}
+                        className="w-40 text-xs"
+                      />
+                    </div>
+                  ) : patient.secondaryInsuranceLastVerified ? (
                     <div className="flex justify-between items-center pt-2 border-t border-gray-100">
                       <span className="text-gray-500 flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
@@ -1583,7 +1613,7 @@ export default function PatientDetail() {
                         {new Date(patient.secondaryInsuranceLastVerified).toLocaleDateString()}
                       </span>
                     </div>
-                  )}
+                  ) : null}
                 </div>
               </div>
 
