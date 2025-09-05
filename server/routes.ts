@@ -3240,11 +3240,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use OpenAI to extract insurance information from Epic text
       const extractedData = await extractInsuranceFromEpicText(epicText);
       
-      // If patientId is provided, automatically update the patient fields
+      // If patientId is provided, automatically update the patient fields and save the original text as a document
       if (patientId && Object.keys(extractedData).length > 0) {
         try {
           const user = await getUserFromSession(req);
           if (user && user.currentOrganizationId) {
+            // Save the original Epic text as a document for record keeping
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+            const textBlob = Buffer.from(epicText, 'utf-8');
+            const textDocument = await storage.createPatientDocument({
+              patientId: parseInt(patientId),
+              documentType: 'epic_insurance_text',
+              fileName: `Epic_Insurance_Text_${timestamp}.txt`,
+              fileUrl: null,
+              fileContent: textBlob.toString('base64'),
+              fileSize: textBlob.length,
+              mimeType: 'text/plain',
+              extractedData: JSON.stringify(extractedData),
+              metadata: {
+                originalText: epicText,
+                extractedAt: new Date().toISOString(),
+                extractionMethod: 'epic_text_paste'
+              },
+              processingStatus: 'completed'
+            });
+            
             // Map the extracted Epic insurance data to patient fields
             const updates: any = {};
             
@@ -3266,6 +3286,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (extractedData.leqvioBin) updates.leqvioBin = extractedData.leqvioBin;
             if (extractedData.leqvioPcn) updates.leqvioPcn = extractedData.leqvioPcn;
             
+            // Set last verified timestamp for insurance fields being updated
+            if (updates.primaryInsurance || updates.primaryInsuranceNumber || updates.primaryGroupId) {
+              updates.primaryInsuranceLastVerified = new Date();
+            }
+            if (updates.secondaryInsurance || updates.secondaryInsuranceNumber || updates.secondaryGroupId) {
+              updates.secondaryInsuranceLastVerified = new Date();
+            }
+            
             if (Object.keys(updates).length > 0) {
               await storage.updatePatient(parseInt(patientId), updates, user.currentOrganizationId);
               console.log('Patient insurance information automatically updated from Epic copy-paste:', updates);
@@ -3281,12 +3309,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return res.json({ 
               extractedData, 
               updatedFields: updates,
-              message: 'Insurance data extracted and patient updated successfully'
+              documentId: textDocument.id,
+              message: 'Insurance data extracted, patient updated, and original text saved'
             });
           }
         } catch (updateError) {
           console.error('Failed to update patient with Epic insurance data:', updateError);
           // Still return the extracted data even if update fails
+          return res.status(500).json({ 
+            error: 'Extraction succeeded but failed to update patient record',
+            extractedData 
+          });
         }
       }
       
@@ -3438,6 +3471,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if ((extraction as any).pharmacy?.bin) updates.leqvioBin = (extraction as any).pharmacy.bin;
           if ((extraction as any).pharmacy?.pcn) updates.leqvioPcn = (extraction as any).pharmacy.pcn;
           
+          // Set last verified timestamp for insurance fields being updated
+          if (updates.primaryInsurance || updates.primaryInsuranceNumber || updates.primaryGroupId || updates.primaryPlan) {
+            updates.primaryInsuranceLastVerified = new Date();
+          }
+          if (updates.secondaryInsurance || updates.secondaryInsuranceNumber || updates.secondaryGroupId || updates.secondaryPlan) {
+            updates.secondaryInsuranceLastVerified = new Date();
+          }
+          
           if (Object.keys(updates).length > 0) {
             await storage.updatePatient(patientId, updates, organizationId);
             console.log('Patient insurance information automatically updated from Epic screenshot:', updates);
@@ -3529,6 +3570,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (extraction.pharmacy?.bin) updates.leqvioBin = extraction.pharmacy.bin;
           if (extraction.pharmacy?.pcn) updates.leqvioPcn = extraction.pharmacy.pcn;
           
+          // Set last verified timestamp for insurance fields being updated
+          if (updates.primaryInsurance || updates.primaryInsuranceNumber || updates.primaryGroupId || updates.primaryPlan) {
+            updates.primaryInsuranceLastVerified = new Date();
+          }
+          if (updates.secondaryInsurance || updates.secondaryInsuranceNumber || updates.secondaryGroupId || updates.secondaryPlan) {
+            updates.secondaryInsuranceLastVerified = new Date();
+          }
+          
           if (Object.keys(updates).length > 0) {
             await storage.updatePatient(patientId, updates, organizationId);
             console.log('Patient insurance information automatically updated from insurance card:', updates);
@@ -3585,10 +3634,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error(`Async processing failed for document ${documentId}:`, error);
       
-      // Update document with error status
+      // Provide detailed error information based on error type
+      let errorMessage = 'Processing failed';
+      let errorDetails = '';
+      
+      if (error instanceof Error) {
+        errorMessage = error.message;
+        
+        // Provide more specific error details based on the error
+        if (error.message.includes('API')) {
+          errorDetails = 'AI extraction service is temporarily unavailable. Please try again later.';
+        } else if (error.message.includes('timeout')) {
+          errorDetails = 'Processing took too long. The file may be too large or complex.';
+        } else if (error.message.includes('format')) {
+          errorDetails = 'File format is not supported or the file may be corrupted.';
+        } else if (error.message.includes('network') || error.message.includes('connection')) {
+          errorDetails = 'Network connection issue. Please check your internet connection and try again.';
+        } else {
+          errorDetails = 'An unexpected error occurred during processing. Please try uploading again.';
+        }
+      } else {
+        errorDetails = 'Unknown error occurred during processing.';
+      }
+      
+      // Update document with detailed error status
       await storage.updatePatientDocument(documentId, {
         processingStatus: 'failed',
-        processingError: (error as Error).message
+        processingError: errorMessage,
+        metadata: {
+          error: errorMessage,
+          errorDetails: errorDetails,
+          failedAt: new Date().toISOString(),
+          documentType: documentType,
+          retryable: !errorMessage.includes('format') && !errorMessage.includes('corrupted')
+        }
       });
     }
   }
@@ -3601,14 +3680,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const files = req.files as Express.Multer.File[] | undefined;
       const file = files?.[0];
       
+      // Enhanced validation
       if (!file) {
-        return res.status(400).json({ error: 'No file uploaded' });
+        return res.status(400).json({ 
+          error: 'No file uploaded',
+          details: 'Please select a file to upload'
+        });
+      }
+
+      if (!documentType) {
+        return res.status(400).json({ 
+          error: 'Document type is required',
+          details: 'Please specify the document type'
+        });
+      }
+
+      // Validate file type based on document type
+      const allowedTypes = {
+        'epic_insurance_screenshot': ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
+        'insurance_screenshot': ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
+        'epic_screenshot': ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
+        'clinical_note': ['text/plain', 'text/txt', 'application/pdf'],
+        'pdf_document': ['application/pdf'],
+        'leqvio_form': ['application/pdf']
+      };
+
+      const validTypes = allowedTypes[documentType] || [];
+      if (validTypes.length > 0 && !validTypes.includes(file.mimetype)) {
+        return res.status(400).json({ 
+          error: 'Invalid file type',
+          details: `This document type accepts: ${validTypes.join(', ')}. You uploaded: ${file.mimetype}`
+        });
+      }
+
+      // Validate file size (25MB limit)
+      const maxSize = 25 * 1024 * 1024; // 25MB in bytes
+      if (file.buffer.length > maxSize) {
+        return res.status(400).json({ 
+          error: 'File too large',
+          details: `Maximum file size is 25MB. Your file is ${Math.round(file.buffer.length / (1024 * 1024))}MB`
+        });
+      }
+
+      // Validate minimum file size (avoid empty files)
+      if (file.buffer.length < 100) {
+        return res.status(400).json({ 
+          error: 'File too small',
+          details: 'File appears to be empty or corrupted'
+        });
       }
 
       // Get user organization for async processing
       const user = await getUserFromSession(req);
       if (!user || !user.currentOrganizationId) {
-        return res.status(401).json({ error: 'User not authenticated or not associated with an organization' });
+        return res.status(401).json({ 
+          error: 'Authentication required',
+          details: 'User not authenticated or not associated with an organization'
+        });
+      }
+
+      // Verify patient exists and belongs to organization
+      const patient = await storage.getPatient(patientId, user.currentOrganizationId);
+      if (!patient) {
+        return res.status(404).json({ 
+          error: 'Patient not found',
+          details: 'The patient record does not exist or you do not have access to it'
+        });
+      }
+
+      // Additional validation for image files
+      if (file.mimetype.startsWith('image/')) {
+        try {
+          // Basic image validation - check if it starts with valid image headers
+          const firstBytes = file.buffer.slice(0, 10);
+          const isValidImage = 
+            firstBytes.toString('hex').startsWith('ffd8ff') || // JPEG
+            firstBytes.toString('hex').startsWith('89504e47') || // PNG
+            firstBytes.toString('hex').startsWith('47494638') || // GIF
+            firstBytes.toString('hex').startsWith('52494646'); // WebP
+          
+          if (!isValidImage) {
+            return res.status(400).json({ 
+              error: 'Invalid image file',
+              details: 'The uploaded file does not appear to be a valid image'
+            });
+          }
+        } catch (validationError) {
+          console.error('Image validation error:', validationError);
+          // Continue with upload if validation fails
+        }
       }
 
       // Create document record immediately with pending status and file content
@@ -3624,7 +3784,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: {
           contentType: file.mimetype,
           fileSize: file.buffer.length,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
+          uploadedBy: user.email,
+          originalFileName: file.originalname
         },
         processingStatus: 'pending'
       });
@@ -3638,7 +3800,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fileName: document.fileName,
           processingStatus: 'pending',
           createdAt: document.createdAt
-        }
+        },
+        message: 'Document uploaded successfully and is being processed'
       });
 
       // Start async processing (don't await)
@@ -3655,7 +3818,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     } catch (error) {
       console.error('Error creating patient document:', error);
-      res.status(500).json({ error: 'Failed to create patient document' });
+      
+      // Return more detailed error information
+      if (error instanceof Error) {
+        res.status(500).json({ 
+          error: 'Upload failed',
+          details: error.message,
+          timestamp: new Date().toISOString()
+        });
+      } else {
+        res.status(500).json({ 
+          error: 'Upload failed',
+          details: 'An unexpected error occurred during upload',
+          timestamp: new Date().toISOString()
+        });
+      }
     }
   });
 

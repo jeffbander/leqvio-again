@@ -241,6 +241,8 @@ interface Patient {
   secondaryPlan?: string
   secondaryInsuranceNumber?: string
   secondaryGroupId?: string
+  primaryInsuranceLastVerified?: string
+  secondaryInsuranceLastVerified?: string
   authNumber?: string
   refNumber?: string
   startDate?: string
@@ -1506,6 +1508,17 @@ export default function PatientDetail() {
                       <span>{patient.primaryGroupId || 'Not provided'}</span>
                     )}
                   </div>
+                  {!isEditingInsurance && patient.primaryInsuranceLastVerified && (
+                    <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                      <span className="text-gray-500 flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        Last Verified:
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {new Date(patient.primaryInsuranceLastVerified).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
               
@@ -1560,6 +1573,17 @@ export default function PatientDetail() {
                       <span>{patient.secondaryGroupId || 'Not provided'}</span>
                     )}
                   </div>
+                  {!isEditingInsurance && patient.secondaryInsuranceLastVerified && (
+                    <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                      <span className="text-gray-500 flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        Last Verified:
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {new Date(patient.secondaryInsuranceLastVerified).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

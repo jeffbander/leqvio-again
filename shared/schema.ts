@@ -162,12 +162,14 @@ export const patients = pgTable("patients", {
   primaryPlan: text("primary_plan"),
   primaryInsuranceNumber: text("primary_insurance_number"),
   primaryGroupId: text("primary_group_id"),
+  primaryInsuranceLastVerified: timestamp("primary_insurance_last_verified"),
   
   // Secondary Insurance (optional)
   secondaryInsurance: text("secondary_insurance"),
   secondaryPlan: text("secondary_plan"),
   secondaryInsuranceNumber: text("secondary_insurance_number"),
   secondaryGroupId: text("secondary_group_id"),
+  secondaryInsuranceLastVerified: timestamp("secondary_insurance_last_verified"),
   
   // Additional fields
   phone: text("phone"),
