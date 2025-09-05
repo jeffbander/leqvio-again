@@ -18,10 +18,48 @@ const setupAIGENTSRoutes = (app, storage) => {
 
     try {
       const payload = req.body;
-      const chainRunId = payload["Chain Run ID"] || payload.chainRunId || payload.ChainRun_ID;
+      
+      // Extract chainRunId from new batch response format or legacy format
+      let chainRunId = null;
+      
+      // New format: batchResults[0].runs[0].run_id
+      if (payload.batchResults && Array.isArray(payload.batchResults) && payload.batchResults.length > 0) {
+        const firstBatch = payload.batchResults[0];
+        if (firstBatch.runs && Array.isArray(firstBatch.runs) && firstBatch.runs.length > 0) {
+          chainRunId = firstBatch.runs[0].run_id;
+          console.log(`[AIGENTS-WEBHOOK-${requestId}] Extracted chainRunId from new batch format: ${chainRunId}`);
+        }
+      }
+      
+      // Legacy format fallback
+      if (!chainRunId) {
+        chainRunId = payload["Chain Run ID"] || payload.chainRunId || payload.ChainRun_ID;
+        if (chainRunId) {
+          console.log(`[AIGENTS-WEBHOOK-${requestId}] Extracted chainRunId from legacy format: ${chainRunId}`);
+        }
+      }
       
       // Enhanced response data extraction - try multiple common field names
       let agentResponse = "Webhook received (no response content)";
+      let agentName = "AIGENTS System";
+      let email = null;
+      let chainName = null;
+      let startedAt = null;
+      
+      // Extract metadata from new batch format
+      if (payload.batchResults && Array.isArray(payload.batchResults) && payload.batchResults.length > 0) {
+        const firstBatch = payload.batchResults[0];
+        email = firstBatch.email;
+        
+        if (firstBatch.runs && Array.isArray(firstBatch.runs) && firstBatch.runs.length > 0) {
+          const firstRun = firstBatch.runs[0];
+          chainName = firstRun.chain_name;
+          startedAt = firstRun.started_at;
+        }
+        
+        console.log(`[AIGENTS-WEBHOOK-${requestId}] Extracted metadata - email: ${email}, chainName: ${chainName}, startedAt: ${startedAt}`);
+      }
+      
       const responseFields = [
         'agentResponse', 'summ', 'summary', 'response', 'content', 'result', 'output',
         'Pre Pre Chart V2', 'Pre_Pre_Chart_V2', 'chainOutput', 'automationResult',
@@ -56,7 +94,12 @@ const setupAIGENTSRoutes = (app, storage) => {
         }
       }
       
-      const agentName = payload.agentName || payload.Agent_Name || payload.agent || "AIGENTS System";
+      // Use extracted chainName or fallback to traditional agentName fields
+      if (chainName) {
+        agentName = chainName;
+      } else {
+        agentName = payload.agentName || payload.Agent_Name || payload.agent || "AIGENTS System";
+      }
       
       // Log all received fields for debugging
       console.log(`[AIGENTS-WEBHOOK-${requestId}] All received fields:`, Object.keys(payload));
@@ -85,6 +128,12 @@ const setupAIGENTSRoutes = (app, storage) => {
         timestamp: new Date().toISOString(),
         receivedFields: Object.keys(payload)
       };
+      
+      // Add batch metadata if available
+      if (email) successResponse.email = email;
+      if (chainName) successResponse.chainName = chainName;
+      if (startedAt) successResponse.startedAt = startedAt;
+      if (payload.totalItemsProcessed) successResponse.totalItemsProcessed = payload.totalItemsProcessed;
 
       // Add all received fields to response for AIGENTS system
       Object.keys(payload).forEach((fieldName) => {
@@ -97,9 +146,22 @@ const setupAIGENTSRoutes = (app, storage) => {
 
     } catch (error) {
       console.error(`[AIGENTS-WEBHOOK-${requestId}] Error:`, error);
+      
+      // Extract chainRunId for error response using same logic
+      let errorChainRunId = null;
+      if (req.body.batchResults && Array.isArray(req.body.batchResults) && req.body.batchResults.length > 0) {
+        const firstBatch = req.body.batchResults[0];
+        if (firstBatch.runs && Array.isArray(firstBatch.runs) && firstBatch.runs.length > 0) {
+          errorChainRunId = firstBatch.runs[0].run_id;
+        }
+      }
+      if (!errorChainRunId) {
+        errorChainRunId = req.body["Chain Run ID"] || req.body.chainRunId || req.body.ChainRun_ID;
+      }
+      
       res.status(500).json({ 
         error: "Failed to process agent response",
-        chainRunId: req.body["Chain Run ID"] || req.body.chainRunId
+        chainRunId: errorChainRunId
       });
     }
   });
