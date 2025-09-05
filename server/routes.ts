@@ -1005,8 +1005,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const payload = req.body || {};
       
-      // Handle AIGENTS field names
-      const chainRunId = payload.chainRunId || payload["Chain Run ID"] || payload.ChainRun_ID;
+      // Handle AIGENTS field names - including new run_id format
+      const chainRunId = payload.chainRunId || payload["Chain Run ID"] || payload.ChainRun_ID || payload.run_id;
       
       // Enhanced response data extraction - try multiple common field names (same as aigents-integration-package.js)
       let agentResponse = "Webhook received (no response content)";
@@ -1057,13 +1057,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         payload: JSON.stringify(payload, null, 2)
       });
       
-      console.log('DEBUGGING: Available payload fields:', Object.keys(payload));
-      console.log('DEBUGGING: Checking each response field...');
-      responseFields.forEach(field => {
-        if (payload[field]) {
-          console.log(`DEBUGGING: Found field ${field} with content: ${payload[field].toString().substring(0, 100)}...`);
-        }
-      });
       
       if (!chainRunId) {
         return res.status(400).json({ error: "chainRunId is required" });
@@ -4060,19 +4053,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const aigentsResult = await aigentsResponse.text();
       console.log('AIGENTS Response Body:', aigentsResult);
       
-      // Extract Chain Run ID from text response using regex (same as aigents-integration-package.js)
+      // Extract Chain Run ID from AIGENTS response - handle both JSON and text formats
       let chainRunId = '';
       try {
-        const chainRunMatch = aigentsResult.match(/"ChainRun_ID"\s*:\s*"([^"]+)"/);
-        if (chainRunMatch) {
-          chainRunId = chainRunMatch[1];
-          console.log('AIGENTS Chain Run ID found via regex:', chainRunId);
+        // First try to parse as JSON (new AIGENTS format)
+        const jsonResponse = JSON.parse(aigentsResult);
+        if (jsonResponse.batchResults?.[0]?.runs?.[0]?.run_id) {
+          chainRunId = jsonResponse.batchResults[0].runs[0].run_id;
+          console.log('AIGENTS Chain Run ID found in JSON structure:', chainRunId);
         } else {
-          console.log('No ChainRun_ID found in AIGENTS response text');
-          console.log('Response sample:', aigentsResult.substring(0, 500) + '...');
+          console.log('No run_id found in JSON batchResults structure');
         }
-      } catch (e) {
-        console.log('Could not extract ChainRun_ID from response:', e.message);
+      } catch (jsonError) {
+        // If JSON parsing fails, try regex extraction (legacy format)
+        try {
+          const chainRunMatch = aigentsResult.match(/"ChainRun_ID"\s*:\s*"([^"]+)"/);
+          if (chainRunMatch) {
+            chainRunId = chainRunMatch[1];
+            console.log('AIGENTS Chain Run ID found via regex (legacy):', chainRunId);
+          } else {
+            // Also try run_id pattern
+            const runIdMatch = aigentsResult.match(/"run_id"\s*:\s*"([^"]+)"/);
+            if (runIdMatch) {
+              chainRunId = runIdMatch[1];
+              console.log('AIGENTS run_id found via regex:', chainRunId);
+            } else {
+              console.log('No ChainRun_ID or run_id found in AIGENTS response text');
+              console.log('Response sample:', aigentsResult.substring(0, 500) + '...');
+            }
+          }
+        } catch (e) {
+          console.log('Could not extract Chain Run ID from response:', e.message);
+        }
       }
       
       console.log('Final AIGENTS Chain Run ID:', chainRunId || 'NOT FOUND');
@@ -4330,21 +4342,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const aigentsResult = await aigentsResponse.text();
       console.log('Denial AI AIGENTS Response Body:', aigentsResult);
       
-      // Extract Chain Run ID from text response using regex (same as aigents-integration-package.js)
+      // Extract Chain Run ID from AIGENTS response - handle both JSON and text formats
       let chainRunId = '';
       
       console.log('Denial AI AIGENTS Response for Chain Run ID extraction');
       try {
-        const chainRunMatch = aigentsResult.match(/"ChainRun_ID"\s*:\s*"([^"]+)"/);
-        if (chainRunMatch) {
-          chainRunId = chainRunMatch[1];
-          console.log('Denial AI AIGENTS Chain Run ID found via regex:', chainRunId);
+        // First try to parse as JSON (new AIGENTS format)
+        const jsonResponse = JSON.parse(aigentsResult);
+        if (jsonResponse.batchResults?.[0]?.runs?.[0]?.run_id) {
+          chainRunId = jsonResponse.batchResults[0].runs[0].run_id;
+          console.log('Denial AI Chain Run ID found in JSON structure:', chainRunId);
         } else {
-          console.log('Denial AI: No ChainRun_ID found in AIGENTS response text');
-          console.log('Denial AI Response sample:', aigentsResult.substring(0, 500) + '...');
+          console.log('Denial AI: No run_id found in JSON batchResults structure');
         }
-      } catch (e) {
-        console.log('Denial AI: Could not extract ChainRun_ID from response:', e.message);
+      } catch (jsonError) {
+        // If JSON parsing fails, try regex extraction (legacy format)
+        try {
+          const chainRunMatch = aigentsResult.match(/"ChainRun_ID"\s*:\s*"([^"]+)"/);
+          if (chainRunMatch) {
+            chainRunId = chainRunMatch[1];
+            console.log('Denial AI Chain Run ID found via regex (legacy):', chainRunId);
+          } else {
+            // Also try run_id pattern
+            const runIdMatch = aigentsResult.match(/"run_id"\s*:\s*"([^"]+)"/);
+            if (runIdMatch) {
+              chainRunId = runIdMatch[1];
+              console.log('Denial AI run_id found via regex:', chainRunId);
+            } else {
+              console.log('Denial AI: No ChainRun_ID or run_id found in AIGENTS response text');
+              console.log('Denial AI Response sample:', aigentsResult.substring(0, 500) + '...');
+            }
+          }
+        } catch (e) {
+          console.log('Denial AI: Could not extract Chain Run ID from response:', e.message);
+        }
       }
       
       
