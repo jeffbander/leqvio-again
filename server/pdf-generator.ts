@@ -117,11 +117,18 @@ export async function generateLEQVIOPDF(patientData: PatientData): Promise<Buffe
       // Provider signature (right side)
       doc.fontSize(12).font('Helvetica-Bold').text('PROVIDER SIGNATURE', 320, signatureY);
       
-      // Add provider signature image if provided
-      if (patientData.providerSignatureData && patientData.providerSignatureData.startsWith('data:image')) {
-        const base64Data = patientData.providerSignatureData.split(',')[1];
-        const imgBuffer = Buffer.from(base64Data, 'base64');
-        doc.image(imgBuffer, 320, signatureY + 20, { width: 200, height: 60 });
+      // Add provider signature - either text-based or image
+      if (patientData.providerSignatureData) {
+        if (patientData.providerSignatureData.startsWith('text:')) {
+          // Text-based signature (original plan)
+          const signatureText = patientData.providerSignatureData.replace('text:', '');
+          doc.fontSize(10).font('Helvetica').text(signatureText, 320, signatureY + 30);
+        } else if (patientData.providerSignatureData.startsWith('data:image')) {
+          // Image-based signature (if still needed)
+          const base64Data = patientData.providerSignatureData.split(',')[1];
+          const imgBuffer = Buffer.from(base64Data, 'base64');
+          doc.image(imgBuffer, 320, signatureY + 20, { width: 200, height: 60 });
+        }
       } else {
         doc.fontSize(10).font('Helvetica').text('_____________________________', 320, signatureY + 50);
       }

@@ -2371,7 +2371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const patientData = req.body;
-      const { signatureData, providerSignatureData, recipientEmail, ...patientInfo } = patientData;
+      const { signatureData, recipientEmail, ...patientInfo } = patientData;
       
       // Validate patient data
       const validatedPatient = insertPatientSchema.parse(patientInfo);
@@ -2383,8 +2383,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const newPatient = await storage.createPatient(validatedPatient, user.id, user.currentOrganizationId);
       
-      // If signature data provided, create e-signature form and send PDF
-      if (signatureData && providerSignatureData && recipientEmail) {
+      // If signature data and recipient email provided, create e-signature form and send PDF
+      if (signatureData && recipientEmail) {
+        // Auto-generate provider signature from doctor's name (original plan)
+        const providerSignatureData = `text:E-signed: ${patientInfo.orderingMD}`;
         const formRecord = await storage.createESignatureForm({
           patientId: newPatient.id,
           formData: patientInfo,
