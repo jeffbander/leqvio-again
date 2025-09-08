@@ -44,6 +44,7 @@ import {
 import { format } from 'date-fns'
 import { EpicInsuranceExtractor } from '@/components/EpicInsuranceExtractor'
 import { DragDropFileUpload } from '@/components/DragDropFileUpload'
+import { parseAigentsResponse } from '@shared/aigents-utils'
 
 // Component for expandable text fields
 const ExpandableText = ({ 
