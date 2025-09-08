@@ -2371,6 +2371,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const patientData = req.body;
+      
+      // Comprehensive debug logging
+      console.log('=== PATIENT CREATION DEBUG ===');
+      console.log('Full request body keys:', Object.keys(patientData));
+      console.log('Request body sample:', {
+        hasSignatureData: 'signatureData' in patientData,
+        hasRecipientEmail: 'recipientEmail' in patientData,
+        recipientEmailValue: patientData.recipientEmail,
+        signatureDataStart: patientData.signatureData ? patientData.signatureData.substring(0, 50) + '...' : 'missing',
+        firstName: patientData.firstName,
+        lastName: patientData.lastName
+      });
+      
       const { signatureData, recipientEmail, ...patientInfo } = patientData;
       
       // Validate patient data
