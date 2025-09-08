@@ -2383,8 +2383,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const newPatient = await storage.createPatient(validatedPatient, user.id, user.currentOrganizationId);
       
+      // Debug logging for e-signature form creation
+      console.log('E-signature form debug:', {
+        hasSignatureData: !!signatureData,
+        hasRecipientEmail: !!recipientEmail,
+        recipientEmail: recipientEmail,
+        signatureDataLength: signatureData ? signatureData.length : 0
+      });
+
       // If signature data and recipient email provided, create e-signature form and send PDF
       if (signatureData && recipientEmail) {
+        console.log('Creating e-signature form for patient:', newPatient.id);
         // Auto-generate provider signature from doctor's name (original plan)
         const providerSignatureData = `text:E-signed: ${patientInfo.orderingMD}`;
         const formRecord = await storage.createESignatureForm({
