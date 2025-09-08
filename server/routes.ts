@@ -2371,19 +2371,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const patientData = req.body;
-      
-      // Comprehensive debug logging
-      console.log('=== PATIENT CREATION DEBUG ===');
-      console.log('Full request body keys:', Object.keys(patientData));
-      console.log('Request body sample:', {
-        hasSignatureData: 'signatureData' in patientData,
-        hasRecipientEmail: 'recipientEmail' in patientData,
-        recipientEmailValue: patientData.recipientEmail,
-        signatureDataStart: patientData.signatureData ? patientData.signatureData.substring(0, 50) + '...' : 'missing',
-        firstName: patientData.firstName,
-        lastName: patientData.lastName
-      });
-      
       const { signatureData, recipientEmail, ...patientInfo } = patientData;
       
       // Validate patient data
@@ -2396,17 +2383,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const newPatient = await storage.createPatient(validatedPatient, user.id, user.currentOrganizationId);
       
-      // Debug logging for e-signature form creation
-      console.log('E-signature form debug:', {
-        hasSignatureData: !!signatureData,
-        hasRecipientEmail: !!recipientEmail,
-        recipientEmail: recipientEmail,
-        signatureDataLength: signatureData ? signatureData.length : 0
-      });
-
       // If signature data and recipient email provided, create e-signature form and send PDF
       if (signatureData && recipientEmail) {
-        console.log('Creating e-signature form for patient:', newPatient.id);
         // Auto-generate provider signature from doctor's name (original plan)
         const providerSignatureData = `text:E-signed: ${patientInfo.orderingMD}`;
         const formRecord = await storage.createESignatureForm({
