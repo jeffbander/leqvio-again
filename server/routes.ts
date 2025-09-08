@@ -1005,8 +1005,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const payload = req.body || {};
       
-      // Handle AIGENTS field names - including new run_id format
-      const chainRunId = payload.chainRunId || payload["Chain Run ID"] || payload.ChainRun_ID || payload.run_id;
+      // Handle AIGENTS field names - including new aigents 2.0 batch format
+      let chainRunId = null;
+      
+      // New aigents 2.0 format: batchResults[0].runs[0].run_id
+      if (payload.batchResults && Array.isArray(payload.batchResults) && payload.batchResults.length > 0) {
+        const firstBatch = payload.batchResults[0];
+        if (firstBatch.runs && Array.isArray(firstBatch.runs) && firstBatch.runs.length > 0) {
+          chainRunId = firstBatch.runs[0].run_id;
+          console.log(`Extracted chainRunId from new aigents 2.0 batch format: ${chainRunId}`);
+        }
+      }
+      
+      // Legacy format fallback
+      if (!chainRunId) {
+        chainRunId = payload.chainRunId || payload["Chain Run ID"] || payload.ChainRun_ID || payload.run_id;
+        if (chainRunId) {
+          console.log(`Extracted chainRunId from legacy format: ${chainRunId}`);
+        }
+      }
+      
+      // Extract metadata from new batch format (aigents 2.0)
+      let email = null;
+      let chainName = null;
+      let startedAt = null;
+      
+      if (payload.batchResults && Array.isArray(payload.batchResults) && payload.batchResults.length > 0) {
+        const firstBatch = payload.batchResults[0];
+        email = firstBatch.email;
+        
+        if (firstBatch.runs && Array.isArray(firstBatch.runs) && firstBatch.runs.length > 0) {
+          const firstRun = firstBatch.runs[0];
+          chainName = firstRun.chain_name;
+          startedAt = firstRun.started_at;
+        }
+        
+        console.log(`Extracted metadata from aigents 2.0 - email: ${email}, chainName: ${chainName}, startedAt: ${startedAt}`);
+      }
       
       // Enhanced response data extraction - try multiple common field names (same as aigents-integration-package.js)
       let agentResponse = "Webhook received (no response content)";
