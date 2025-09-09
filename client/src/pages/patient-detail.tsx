@@ -485,15 +485,14 @@ export default function PatientDetail() {
     enabled: !!patientId
   })
 
-  // Get latest AIGENTS analysis - moved after automationLogs query
-  const latestAnalysis = automationLogs.length > 0 && automationLogs[0].agentresponse 
-    ? parseAigentsResponse(automationLogs[0].agentresponse)
+  // Get latest LEQVIO chain analysis specifically (not just any chain)
+  const leqvioAnalysisLog = automationLogs.find(log => log.chainname === 'leqvio_app')
+  const latestAnalysis = leqvioAnalysisLog?.agentresponse 
+    ? parseAigentsResponse(leqvioAnalysisLog.agentresponse)
     : null
     
-  // Extract additional webhook variables
-  const latestWebhookData = automationLogs.length > 0 && automationLogs[0].webhookpayload
-    ? automationLogs[0].webhookpayload
-    : null
+  // Extract additional webhook variables from LEQVIO chain specifically
+  const latestWebhookData = leqvioAnalysisLog?.webhookpayload || null
     
   const furtherAnalysis = latestWebhookData?.websearch || latestWebhookData?.webSearch || latestWebhookData?.web_search || null
   const letterOfMedicalNecessity = latestWebhookData?.lettofneed || latestWebhookData?.letterOfNeed || latestWebhookData?.letter_of_need || null
@@ -2527,10 +2526,7 @@ export default function PatientDetail() {
                   <div className="space-y-6">
                     {/* Latest Analysis Summary */}
                     {(() => {
-                      const latestAnalysis = automationLogs[0]?.agentresponse 
-                        ? parseAigentsResponse(automationLogs[0].agentresponse)
-                        : null;
-                      
+                      // Use the already computed latestAnalysis from LEQVIO chain
                       if (latestAnalysis) {
                         return (
                           <div className="space-y-4">
