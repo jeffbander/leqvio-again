@@ -44,6 +44,7 @@ import {
 import { format } from 'date-fns'
 import { EpicInsuranceExtractor } from '@/components/EpicInsuranceExtractor'
 import { DragDropFileUpload } from '@/components/DragDropFileUpload'
+import { DatePicker } from '@/components/ui/date-picker'
 import { parseAigentsResponse } from '@shared/aigents-utils'
 
 // Component for expandable text fields
@@ -1654,11 +1655,11 @@ export default function PatientDetail() {
                   <div className="space-y-1 text-sm">
                     <span className="font-medium block">Start Date:</span>
                     {isEditingInsurance ? (
-                      <Input
+                      <DatePicker
                         value={editedData.startDate || ''}
-                        onChange={(e) => setEditedData({...editedData, startDate: e.target.value})}
+                        onChange={(date) => setEditedData({...editedData, startDate: date})}
+                        placeholder="Select start date"
                         className="w-full"
-                        placeholder="MM/DD/YYYY"
                       />
                     ) : (
                       <span className="block text-gray-600">{patient.startDate || 'Not provided'}</span>
@@ -1667,11 +1668,11 @@ export default function PatientDetail() {
                   <div className="space-y-1 text-sm">
                     <span className="font-medium block">End Date:</span>
                     {isEditingInsurance ? (
-                      <Input
+                      <DatePicker
                         value={editedData.endDate || ''}
-                        onChange={(e) => setEditedData({...editedData, endDate: e.target.value})}
+                        onChange={(date) => setEditedData({...editedData, endDate: date})}
+                        placeholder="Select end date"
                         className="w-full"
-                        placeholder="MM/DD/YYYY"
                       />
                     ) : (
                       <span className="block text-gray-600">{patient.endDate || 'Not provided'}</span>
