@@ -911,6 +911,27 @@ export default function PatientDetail() {
       }
     };
 
+    // Helper function to convert YYYY-MM-DD format to MM/DD/YYYY format
+    const convertToMMDDYYYY = (dateString: string | undefined | null): string | null => {
+      if (!dateString || dateString.trim() === '') return null;
+      try {
+        // If it's already in MM/DD/YYYY format, return as is
+        if (dateString.includes('/')) return dateString;
+        
+        // Convert YYYY-MM-DD to MM/DD/YYYY
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return null;
+        
+        const month = (date.getMonth() + 1).toString().padStart(2, '0');
+        const day = date.getDate().toString().padStart(2, '0');
+        const year = date.getFullYear();
+        
+        return `${month}/${day}/${year}`;
+      } catch {
+        return null;
+      }
+    };
+
     const updateData: any = {
       primaryInsurance: editedData.primaryInsurance,
       primaryPlan: editedData.primaryPlan,
@@ -924,8 +945,8 @@ export default function PatientDetail() {
       secondaryInsuranceLastVerified: safeToISOString(editedData.secondaryInsuranceLastVerified),
       authNumber: editedData.authNumber,
       refNumber: editedData.refNumber,
-      startDate: editedData.startDate,
-      endDate: editedData.endDate
+      startDate: convertToMMDDYYYY(editedData.startDate),
+      endDate: convertToMMDDYYYY(editedData.endDate)
     }
     
     // Remove undefined values

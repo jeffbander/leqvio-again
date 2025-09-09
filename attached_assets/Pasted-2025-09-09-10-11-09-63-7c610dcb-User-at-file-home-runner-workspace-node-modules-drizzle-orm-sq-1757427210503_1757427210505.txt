@@ -1,0 +1,128 @@
+2025-09-09 10:11:09.63
+7c610dcb
+User
+at file:///home/runner/workspace/node_modules/drizzle-orm/sql/sql.js:95:21
+2025-09-09 10:11:09.63
+7c610dcb
+User
+at Array.map ()
+2025-09-09 10:11:09.63
+7c610dcb
+User
+at SQL.buildQueryFromSourceParams (file:///home/runner/workspace/node_modules/drizzle-orm/sql/sql.js:73:32)
+2025-09-09 10:11:09.63
+7c610dcb
+User
+Patient ID: 60
+2025-09-09 10:11:09.63
+7c610dcb
+User
+Update data: {
+2025-09-09 10:11:09.63
+7c610dcb
+User
+primaryInsurance: 'UnitedHealthcare',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+primaryPlan: '',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+primaryInsuranceNumber: 'UHC-77598421',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+primaryGroupId: '557643',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+primaryInsuranceLastVerified: '2025-09-08T00:00:00.000Z',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+secondaryInsurance: '',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+secondaryPlan: '',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+secondaryInsuranceNumber: '',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+secondaryGroupId: '',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+secondaryInsuranceLastVerified: null,
+2025-09-09 10:11:09.63
+7c610dcb
+User
+authNumber: '134589',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+refNumber: '',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+startDate: '2024-02-13',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+endDate: '2025-02-13',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+notes: '=== INSURANCE & AUTH UPDATES ===\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+'Updated: Insurance card data - 9/8/2025, 5:49:31 PM\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+' primaryInsurance: UnitedHealthcare\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+' primaryInsuranceNumber: UHC-77598421\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+' primaryGroupId: 557643\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+' leqvioBin: 610279\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+' leqvioPcn: UHC\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+' primaryInsuranceLastVerified: Mon Sep 08 2025 17:49:28 GMT+0000 (Coordinated Universal Time)\n' +
+2025-09-09 10:11:09.63
+7c610dcb
+User
+'[9/9/2025, 2:11:09 PM] Updated: authNumber: (empty) → 134589, refNumber: (empty) → (empty), startDate: (empty) → 2024-02-13, endDate: (empty) → 2025-02-13',
+2025-09-09 10:11:09.63
+7c610dcb
+User
+authStatus: 'Needs Renewal'
+2025-09-09 10:11:09.63
+7c610dcb
+User
+}
+2025-09-09 10:11:09.63
+7c610dcb
+User
+User organization: 2
+2025-09-09 10:11:09.63
+7c610dcb
+User
+Error details: value.toISOString is not a function
