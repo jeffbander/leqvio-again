@@ -1067,7 +1067,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // If still no response found, collect all non-empty string fields as potential responses
       if (agentResponse === "Webhook received (no response content)") {
-        const potentialResponses = [];
+        const potentialResponses: string[] = [];
         Object.entries(payload).forEach(([key, value]) => {
           if (typeof value === 'string' && value.trim() && value.length > 10 && 
               !key.toLowerCase().includes('id') && !key.toLowerCase().includes('date') &&
@@ -2851,14 +2851,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Update patient
   app.patch('/api/patients/:id', requireAuth, async (req, res) => {
+    const patientId = parseInt(req.params.id);
+    const updates = req.body;
+    let user: any = null;
+    
     try {
-      const user = await getUserFromSession(req);
+      user = await getUserFromSession(req);
       if (!user) {
         return res.status(401).json({ error: 'Authentication required' });
       }
-
-      const patientId = parseInt(req.params.id);
-      const updates = req.body;
       
       if (!user.currentOrganizationId) {
         return res.status(400).json({ error: 'User not associated with an organization' });
@@ -3740,7 +3741,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Validate file type based on document type
-      const allowedTypes = {
+      const allowedTypes: Record<string, string[]> = {
         'epic_insurance_screenshot': ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
         'insurance_screenshot': ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
         'epic_screenshot': ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
@@ -4304,7 +4305,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         } catch (e) {
-          console.log('Could not extract Chain Run ID from response:', e.message);
+          console.log('Could not extract Chain Run ID from response:', e instanceof Error ? e.message : 'Unknown error');
         }
       }
       
@@ -4595,7 +4596,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         } catch (e) {
-          console.log('Denial AI: Could not extract Chain Run ID from response:', e.message);
+          console.log('Denial AI: Could not extract Chain Run ID from response:', e instanceof Error ? e.message : 'Unknown error');
         }
       }
       
