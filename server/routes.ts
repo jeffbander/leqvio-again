@@ -3025,7 +3025,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(updatedPatient);
     } catch (error) {
       console.error('Error updating patient:', error);
-      res.status(500).json({ error: 'Failed to update patient' });
+      console.error('Patient ID:', patientId);
+      console.error('Update data:', updates);
+      console.error('User organization:', user.currentOrganizationId);
+      console.error('Error details:', error instanceof Error ? error.message : 'Unknown error');
+      res.status(500).json({ 
+        error: 'Failed to update patient',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 
