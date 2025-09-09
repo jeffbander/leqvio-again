@@ -899,17 +899,29 @@ export default function PatientDetail() {
   }
 
   const handleSaveInsurance = () => {
+    // Helper function to safely convert date strings to ISO strings
+    const safeToISOString = (dateString: string | undefined | null): string | null => {
+      if (!dateString || dateString.trim() === '') return null;
+      try {
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return null; // Invalid date
+        return date.toISOString();
+      } catch {
+        return null;
+      }
+    };
+
     const updateData: any = {
       primaryInsurance: editedData.primaryInsurance,
       primaryPlan: editedData.primaryPlan,
       primaryInsuranceNumber: editedData.primaryInsuranceNumber,
       primaryGroupId: editedData.primaryGroupId,
-      primaryInsuranceLastVerified: editedData.primaryInsuranceLastVerified ? new Date(editedData.primaryInsuranceLastVerified).toISOString() : null,
+      primaryInsuranceLastVerified: safeToISOString(editedData.primaryInsuranceLastVerified),
       secondaryInsurance: editedData.secondaryInsurance,
       secondaryPlan: editedData.secondaryPlan,
       secondaryInsuranceNumber: editedData.secondaryInsuranceNumber,
       secondaryGroupId: editedData.secondaryGroupId,
-      secondaryInsuranceLastVerified: editedData.secondaryInsuranceLastVerified ? new Date(editedData.secondaryInsuranceLastVerified).toISOString() : null,
+      secondaryInsuranceLastVerified: safeToISOString(editedData.secondaryInsuranceLastVerified),
       authNumber: editedData.authNumber,
       refNumber: editedData.refNumber,
       startDate: editedData.startDate,
