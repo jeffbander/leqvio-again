@@ -1,0 +1,43 @@
+ATCH https://99e47d75-c730-4af1-b9eb-a5e928724cd3-00-2gqs0c2co74h2.spock.replit.dev/api/patients/107 500 (Internal Server Error)
+window.fetch @ Network.js:219
+apply @ injected.js:278
+apiRequest @ queryClient.ts:15
+mutationFn @ patient-detail.tsx:511
+fn @ @tanstack_react-query.js?v=68b8d61b:1189
+run @ @tanstack_react-query.js?v=68b8d61b:494
+start @ @tanstack_react-query.js?v=68b8d61b:536
+execute @ @tanstack_react-query.js?v=68b8d61b:1225
+await in execute
+mutate @ @tanstack_react-query.js?v=68b8d61b:2630
+(anonymous) @ @tanstack_react-query.js?v=68b8d61b:3295
+handleSaveInsurance @ patient-detail.tsx:959
+callCallback2 @ chunk-RPCDYKBN.js?v=68b8d61b:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=68b8d61b:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=68b8d61b:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=68b8d61b:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=68b8d61b:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=68b8d61b:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=68b8d61b:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=68b8d61b:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=68b8d61b:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=68b8d61b:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=68b8d61b:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=68b8d61b:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=68b8d61b:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=68b8d61b:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=68b8d61b:5449Understand this error
+_app-75eb6157eb4a4a69.js:38  GET https://dotdevproxy.janeway.repl.co/__reachability net::ERR_NAME_NOT_RESOLVED
+(anonymous) @ _app-75eb6157eb4a4a69.js:38
+(anonymous) @ _app-75eb6157eb4a4a69.js:1
+o @ _app-75eb6157eb4a4a69.js:1
+(anonymous) @ _app-75eb6157eb4a4a69.js:1
+(anonymous) @ main-fccc910da1de2aaa.js:1
+n @ main-fccc910da1de2aaa.js:1
+u @ main-fccc910da1de2aaa.js:1
+(anonymous) @ main-fccc910da1de2aaa.js:1
+(anonymous) @ main-fccc910da1de2aaa.js:1
+e @ _app-75eb6157eb4a4a69.js:1
+(anonymous) @ _app-75eb6157eb4a4a69.js:1
+(anonymous) @ main-fccc910da1de2aaa.js:1
+n @ main-fccc910da1de2aaa.js:1
+u @ main-fccc910da1de2aaa.js:1Understand this error

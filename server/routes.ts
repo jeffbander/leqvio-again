@@ -3002,6 +3002,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updates.notes = organizeNotes(existingNotes, changeNote, 'INSURANCE_UPDATES');
       }
       
+      // Convert timestamp fields from ISO strings to Date objects for Drizzle
+      if (updates.primaryInsuranceLastVerified && typeof updates.primaryInsuranceLastVerified === 'string') {
+        updates.primaryInsuranceLastVerified = new Date(updates.primaryInsuranceLastVerified);
+      }
+      if (updates.secondaryInsuranceLastVerified && typeof updates.secondaryInsuranceLastVerified === 'string') {
+        updates.secondaryInsuranceLastVerified = new Date(updates.secondaryInsuranceLastVerified);
+      }
+      
       const updatedPatient = await storage.updatePatient(patientId, updates, user.currentOrganizationId);
       
       if (!updatedPatient) {
