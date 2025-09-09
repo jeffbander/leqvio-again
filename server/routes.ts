@@ -3003,11 +3003,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Convert timestamp fields from ISO strings to Date objects for Drizzle
-      if (updates.primaryInsuranceLastVerified && typeof updates.primaryInsuranceLastVerified === 'string') {
-        updates.primaryInsuranceLastVerified = new Date(updates.primaryInsuranceLastVerified);
+      if (updates.primaryInsuranceLastVerified) {
+        console.log('Converting primaryInsuranceLastVerified:', updates.primaryInsuranceLastVerified, 'type:', typeof updates.primaryInsuranceLastVerified);
+        if (typeof updates.primaryInsuranceLastVerified === 'string') {
+          updates.primaryInsuranceLastVerified = new Date(updates.primaryInsuranceLastVerified);
+          console.log('Converted to Date:', updates.primaryInsuranceLastVerified);
+        }
       }
-      if (updates.secondaryInsuranceLastVerified && typeof updates.secondaryInsuranceLastVerified === 'string') {
-        updates.secondaryInsuranceLastVerified = new Date(updates.secondaryInsuranceLastVerified);
+      if (updates.secondaryInsuranceLastVerified) {
+        console.log('Converting secondaryInsuranceLastVerified:', updates.secondaryInsuranceLastVerified, 'type:', typeof updates.secondaryInsuranceLastVerified);
+        if (typeof updates.secondaryInsuranceLastVerified === 'string') {
+          updates.secondaryInsuranceLastVerified = new Date(updates.secondaryInsuranceLastVerified);
+          console.log('Converted to Date:', updates.secondaryInsuranceLastVerified);
+        }
       }
       
       const updatedPatient = await storage.updatePatient(patientId, updates, user.currentOrganizationId);
