@@ -760,6 +760,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/organization/create', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      const { name, description } = req.body;
+      
+      if (!name) {
+        return res.status(400).json({ error: 'Organization name is required' });
+      }
+      
+      // Create new organization
+      const organization = await storage.createOrganization({
+        name,
+        description: description || '',
+      });
+      
+      // Add user as owner of the new organization
+      await storage.addOrganizationMember({
+        userId: user.id,
+        organizationId: organization.id,
+        role: 'owner',
+      });
+      
+      // Switch user to the new organization
+      await storage.switchUserOrganization(userId, organization.id);
+      
+      res.json({ 
+        organization,
+        role: 'owner'
+      });
+    } catch (error) {
+      console.error('Error creating organization:', error);
+      res.status(500).json({ error: 'Failed to create organization' });
+    }
+  });
+
   app.get('/api/organization/members', async (req, res) => {
     const userId = (req.session as any).userId;
     if (!userId) {
