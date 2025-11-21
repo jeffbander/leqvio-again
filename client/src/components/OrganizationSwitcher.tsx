@@ -10,7 +10,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Building2, ChevronDown } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { Building2, ChevronDown, Plus } from "lucide-react";
+import { CreateOrganizationModal } from "./CreateOrganizationModal";
 
 interface Organization {
   id: number;
@@ -35,6 +37,7 @@ interface UserOrganizationsData {
 export function OrganizationSwitcher() {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   const { data: orgData, isLoading } = useQuery<UserOrganizationsData>({
     queryKey: ["/api/user/organizations"],
@@ -103,53 +106,88 @@ export function OrganizationSwitcher() {
   if (activeOrganizations.length === 1) {
     // Only one organization, show it without dropdown
     return (
-      <div className="flex items-center space-x-2 px-3 py-2">
-        <Building2 className="h-4 w-4 text-blue-600" />
-        <span className="font-medium text-sm">{currentOrg?.organization.name}</span>
-        <Badge variant="secondary" className="text-xs">
-          {currentOrg?.role}
-        </Badge>
-      </div>
+      <>
+        <div className="flex items-center space-x-2 px-3 py-2">
+          <Building2 className="h-4 w-4 text-blue-600" />
+          <span className="font-medium text-sm">{currentOrg?.organization.name}</span>
+          <Badge variant="secondary" className="text-xs">
+            {currentOrg?.role}
+          </Badge>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowCreateModal(true)}
+            className="h-7 ml-2"
+            data-testid="button-create-organization"
+          >
+            <Plus className="h-3 w-3 mr-1" />
+            <span className="text-xs">New</span>
+          </Button>
+        </div>
+        <CreateOrganizationModal 
+          open={showCreateModal} 
+          onOpenChange={setShowCreateModal}
+        />
+      </>
     );
   }
 
   return (
-    <div className="flex items-center space-x-2">
-      <Building2 className="h-4 w-4 text-blue-600" />
-      <Select
-        value={currentOrg?.organization.id?.toString() || ""}
-        onValueChange={handleOrganizationSwitch}
-        disabled={switchOrganizationMutation.isPending}
-      >
-        <SelectTrigger className="w-[200px] h-8 text-sm">
-          <SelectValue placeholder="Select organization">
-            <div className="flex items-center justify-between w-full">
-              <span className="truncate">{currentOrg?.organization.name}</span>
-              <Badge variant="secondary" className="text-xs ml-2">
-                {currentOrg?.role}
-              </Badge>
-            </div>
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {activeOrganizations.map((orgMembership) => (
-            <SelectItem
-              key={orgMembership.organization.id}
-              value={orgMembership.organization.id.toString()}
-            >
+    <>
+      <div className="flex items-center space-x-2">
+        <Building2 className="h-4 w-4 text-blue-600" />
+        <Select
+          value={currentOrg?.organization.id?.toString() || ""}
+          onValueChange={handleOrganizationSwitch}
+          disabled={switchOrganizationMutation.isPending}
+        >
+          <SelectTrigger className="w-[200px] h-8 text-sm">
+            <SelectValue placeholder="Select organization">
               <div className="flex items-center justify-between w-full">
-                <span className="truncate">{orgMembership.organization.name}</span>
-                <Badge variant="outline" className="text-xs ml-2">
-                  {orgMembership.role}
+                <span className="truncate">{currentOrg?.organization.name}</span>
+                <Badge variant="secondary" className="text-xs ml-2">
+                  {currentOrg?.role}
                 </Badge>
               </div>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {switchOrganizationMutation.isPending && (
-        <div className="text-xs text-gray-500">Switching...</div>
-      )}
-    </div>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {activeOrganizations.map((orgMembership) => (
+              <SelectItem
+                key={orgMembership.organization.id}
+                value={orgMembership.organization.id.toString()}
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="truncate">{orgMembership.organization.name}</span>
+                  <Badge variant="outline" className="text-xs ml-2">
+                    {orgMembership.role}
+                  </Badge>
+                </div>
+              </SelectItem>
+            ))}
+            <Separator className="my-1" />
+            <div className="px-2 py-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowCreateModal(true)}
+                className="w-full justify-start h-8"
+                data-testid="button-create-organization"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Create New Organization
+              </Button>
+            </div>
+          </SelectContent>
+        </Select>
+        {switchOrganizationMutation.isPending && (
+          <div className="text-xs text-gray-500">Switching...</div>
+        )}
+      </div>
+      <CreateOrganizationModal 
+        open={showCreateModal} 
+        onOpenChange={setShowCreateModal}
+      />
+    </>
   );
 }
