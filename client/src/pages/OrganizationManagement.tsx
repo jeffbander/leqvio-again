@@ -34,7 +34,7 @@ interface Provider {
   organizationId: number;
   name: string;
   npi: string;
-  taxId: string;
+  taxId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -235,7 +235,7 @@ export default function OrganizationManagement() {
 
   // Provider mutations
   const createProviderMutation = useMutation({
-    mutationFn: async (providerData: { name: string; npi: string; taxId: string }) => {
+    mutationFn: async (providerData: { name: string; npi: string; taxId: string | null }) => {
       const response = await apiRequest("POST", "/api/providers", providerData);
       return await response.json();
     },
@@ -258,7 +258,7 @@ export default function OrganizationManagement() {
   });
 
   const updateProviderMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: { name: string; npi: string; taxId: string } }) => {
+    mutationFn: async ({ id, data }: { id: number; data: { name: string; npi: string; taxId: string | null } }) => {
       const response = await apiRequest("PUT", `/api/providers/${id}`, data);
       return await response.json();
     },
@@ -447,17 +447,17 @@ export default function OrganizationManagement() {
     setEditingProvider(provider);
     setProviderName(provider.name);
     setProviderNpi(provider.npi);
-    setProviderTaxId(provider.taxId);
+    setProviderTaxId(provider.taxId || "");
     setShowProviderForm(true);
   };
 
   const handleSubmitProvider = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!providerName.trim() || !providerNpi.trim() || !providerTaxId.trim()) {
+    if (!providerName.trim() || !providerNpi.trim()) {
       toast({
         title: "Error",
-        description: "All fields are required",
+        description: "Provider name and NPI are required",
         variant: "destructive",
       });
       return;
@@ -472,7 +472,8 @@ export default function OrganizationManagement() {
       return;
     }
 
-    if (providerTaxId.length !== 9 || !/^\d+$/.test(providerTaxId)) {
+    // Tax ID is optional, but if provided must be 9 digits
+    if (providerTaxId.trim() && (providerTaxId.length !== 9 || !/^\d+$/.test(providerTaxId))) {
       toast({
         title: "Error",
         description: "Tax ID must be exactly 9 digits",
@@ -484,7 +485,7 @@ export default function OrganizationManagement() {
     const providerData = {
       name: providerName,
       npi: providerNpi,
-      taxId: providerTaxId,
+      taxId: providerTaxId.trim() || null,
     };
 
     if (editingProvider) {
@@ -893,7 +894,7 @@ export default function OrganizationManagement() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="providerTaxId">Tax ID (9 digits)</Label>
+                    <Label htmlFor="providerTaxId">Tax ID (9 digits, optional)</Label>
                     <Input
                       id="providerTaxId"
                       data-testid="input-provider-tax-id"
@@ -951,7 +952,7 @@ export default function OrganizationManagement() {
                           <span className="font-medium">NPI:</span> {provider.npi}
                         </p>
                         <p data-testid={`text-provider-tax-id-${provider.id}`}>
-                          <span className="font-medium">Tax ID:</span> {provider.taxId}
+                          <span className="font-medium">Tax ID:</span> {provider.taxId || "Not provided"}
                         </p>
                       </div>
                     </div>

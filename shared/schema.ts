@@ -150,7 +150,7 @@ export const providers = pgTable("providers", {
   organizationId: integer("organization_id").notNull().references(() => organizations.id),
   name: text("name").notNull(),
   npi: text("npi").notNull(), // 10-digit National Provider Identifier
-  taxId: text("tax_id").notNull(), // 9-digit Tax ID
+  taxId: text("tax_id"), // 9-digit Tax ID (optional)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -393,7 +393,11 @@ export const insertProviderSchema = createInsertSchema(providers).omit({
   updatedAt: true,
 }).extend({
   npi: z.string().length(10, "NPI must be exactly 10 digits"),
-  taxId: z.string().length(9, "Tax ID must be exactly 9 digits"),
+  taxId: z.union([
+    z.string().length(9, "Tax ID must be exactly 9 digits"),
+    z.literal(""),
+    z.null()
+  ]).optional(),
 });
 
 export const insertPracticeLocationSchema = createInsertSchema(practiceLocations).omit({
