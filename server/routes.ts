@@ -522,36 +522,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  app.get('/api/auth/user', async (req, res) => {
-    const userId = (req.session as any).userId;
-    if (!userId) {
-      return res.status(401).json({ error: 'Not authenticated' });
-    }
-    
-    try {
-      const user = await storage.getUser(userId);
-      if (!user) {
-        return res.status(401).json({ error: 'User not found' });
-      }
-      
-      // Get user's current organization role
-      const currentOrg = await storage.getUserCurrentOrganization(userId);
-      
-      res.json({ 
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name, 
-          currentOrganizationId: user.currentOrganizationId,
-          role: currentOrg?.role || 'user'
-        }
-      });
-    } catch (error) {
-      console.error('Get user error:', error);
-      res.status(500).json({ error: 'Failed to get user' });
-    }
-  });
-
   // Account Management Routes
   app.get('/api/auth/profile', async (req, res) => {
     const userId = (req.session as any).userId;
@@ -1719,24 +1689,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/auth/user", (req, res) => {
+  app.get("/api/auth/user", async (req, res) => {
     const userId = (req.session as any)?.userId;
     if (!userId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
     
-    storage.getUser(userId)
-      .then(user => {
-        if (user) {
-          res.json(user);
-        } else {
-          res.status(404).json({ error: "User not found" });
-        }
-      })
-      .catch(error => {
-        console.error("Get user error:", error);
-        res.status(500).json({ error: "Internal server error" });
+    try {
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      // Get user's current organization role
+      const currentOrg = await storage.getUserCurrentOrganization(userId);
+      
+      res.json({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        currentOrganizationId: user.currentOrganizationId,
+        role: currentOrg?.role || 'user',
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt
       });
+    } catch (error) {
+      console.error("Get user error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
   });
 
   app.post("/api/auth/logout", (req, res) => {
