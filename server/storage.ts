@@ -10,6 +10,8 @@ import {
   patientDocuments,
   eSignatureForms,
   appointments,
+  providers,
+  practiceLocations,
   type User, 
   type InsertUser,
   type Organization,
@@ -31,7 +33,11 @@ import {
   type ESignatureForm,
   type InsertESignatureForm,
   type Appointment,
-  type InsertAppointment
+  type InsertAppointment,
+  type Provider,
+  type InsertProvider,
+  type PracticeLocation,
+  type InsertPracticeLocation
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, gte, gt, and } from "drizzle-orm";
@@ -116,6 +122,20 @@ export interface IStorage {
   getPatientAppointments(patientId: number): Promise<Appointment[]>;
   updateAppointment(id: number, appointment: Partial<InsertAppointment>): Promise<Appointment | undefined>;
   deleteAppointment(id: number): Promise<boolean>;
+  
+  // Providers
+  createProvider(provider: InsertProvider): Promise<Provider>;
+  getOrganizationProviders(organizationId: number): Promise<Provider[]>;
+  getProvider(id: number, organizationId: number): Promise<Provider | undefined>;
+  updateProvider(id: number, provider: Partial<InsertProvider>, organizationId: number): Promise<Provider | undefined>;
+  deleteProvider(id: number, organizationId: number): Promise<boolean>;
+  
+  // Practice Locations
+  createPracticeLocation(location: InsertPracticeLocation): Promise<PracticeLocation>;
+  getOrganizationPracticeLocations(organizationId: number): Promise<PracticeLocation[]>;
+  getPracticeLocation(id: number, organizationId: number): Promise<PracticeLocation | undefined>;
+  updatePracticeLocation(id: number, location: Partial<InsertPracticeLocation>, organizationId: number): Promise<PracticeLocation | undefined>;
+  deletePracticeLocation(id: number, organizationId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -933,6 +953,88 @@ export class DatabaseStorage implements IStorage {
       return true;
     } catch (error) {
       console.error('Error deleting appointment:', error);
+      return false;
+    }
+  }
+
+  // Provider methods
+  async createProvider(provider: InsertProvider): Promise<Provider> {
+    const [newProvider] = await db.insert(providers).values(provider).returning();
+    return newProvider;
+  }
+
+  async getOrganizationProviders(organizationId: number): Promise<Provider[]> {
+    return db
+      .select()
+      .from(providers)
+      .where(eq(providers.organizationId, organizationId))
+      .orderBy(providers.name);
+  }
+
+  async getProvider(id: number, organizationId: number): Promise<Provider | undefined> {
+    const [provider] = await db
+      .select()
+      .from(providers)
+      .where(and(eq(providers.id, id), eq(providers.organizationId, organizationId)));
+    return provider;
+  }
+
+  async updateProvider(id: number, provider: Partial<InsertProvider>, organizationId: number): Promise<Provider | undefined> {
+    const [updatedProvider] = await db
+      .update(providers)
+      .set({ ...provider, updatedAt: new Date() })
+      .where(and(eq(providers.id, id), eq(providers.organizationId, organizationId)))
+      .returning();
+    return updatedProvider;
+  }
+
+  async deleteProvider(id: number, organizationId: number): Promise<boolean> {
+    try {
+      await db.delete(providers).where(and(eq(providers.id, id), eq(providers.organizationId, organizationId)));
+      return true;
+    } catch (error) {
+      console.error('Error deleting provider:', error);
+      return false;
+    }
+  }
+
+  // Practice Location methods
+  async createPracticeLocation(location: InsertPracticeLocation): Promise<PracticeLocation> {
+    const [newLocation] = await db.insert(practiceLocations).values(location).returning();
+    return newLocation;
+  }
+
+  async getOrganizationPracticeLocations(organizationId: number): Promise<PracticeLocation[]> {
+    return db
+      .select()
+      .from(practiceLocations)
+      .where(eq(practiceLocations.organizationId, organizationId))
+      .orderBy(practiceLocations.practiceName);
+  }
+
+  async getPracticeLocation(id: number, organizationId: number): Promise<PracticeLocation | undefined> {
+    const [location] = await db
+      .select()
+      .from(practiceLocations)
+      .where(and(eq(practiceLocations.id, id), eq(practiceLocations.organizationId, organizationId)));
+    return location;
+  }
+
+  async updatePracticeLocation(id: number, location: Partial<InsertPracticeLocation>, organizationId: number): Promise<PracticeLocation | undefined> {
+    const [updatedLocation] = await db
+      .update(practiceLocations)
+      .set({ ...location, updatedAt: new Date() })
+      .where(and(eq(practiceLocations.id, id), eq(practiceLocations.organizationId, organizationId)))
+      .returning();
+    return updatedLocation;
+  }
+
+  async deletePracticeLocation(id: number, organizationId: number): Promise<boolean> {
+    try {
+      await db.delete(practiceLocations).where(and(eq(practiceLocations.id, id), eq(practiceLocations.organizationId, organizationId)));
+      return true;
+    } catch (error) {
+      console.error('Error deleting practice location:', error);
       return false;
     }
   }

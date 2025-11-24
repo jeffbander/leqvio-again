@@ -33,6 +33,14 @@ interface Patient {
   notes?: string
   lastVoicemailAt?: string
   createdAt: string
+  providerId?: number
+}
+
+interface Provider {
+  id: number
+  name: string
+  npi: string
+  taxId: string
 }
 
 type SortField = 'firstName' | 'lastName' | 'dateOfBirth' | 'orderingMD' | 'diagnosis' | 'status' | 'createdAt' | 'doseNumber' | 'nextAppointment' | 'lastAppointment'
@@ -514,9 +522,14 @@ export default function PatientList() {
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [campusFilter, setCampusFilter] = useState<string>('all')
+  const [providerFilter, setProviderFilter] = useState<string>('all')
 
   const { data: patients = [], isLoading } = useQuery<Patient[]>({
     queryKey: ['/api/patients'],
+  })
+
+  const { data: providers = [], isLoading: isLoadingProviders } = useQuery<Provider[]>({
+    queryKey: ['/api/providers'],
   })
 
   const { data: sheetsStatus } = useQuery({
@@ -801,7 +814,22 @@ export default function PatientList() {
         )
       }
       
-      return matchesSearch && matchesStatus && matchesCampus
+      // Provider filtering with backward compatibility
+      let matchesProvider = providerFilter === 'all'
+      if (!matchesProvider) {
+        const selectedProvider = providers.find(p => p.id.toString() === providerFilter)
+        if (selectedProvider) {
+          // First try to match by providerId
+          if (patient.providerId) {
+            matchesProvider = patient.providerId === selectedProvider.id
+          } else {
+            // Fall back to comparing orderingMD text field with provider name
+            matchesProvider = patient.orderingMD === selectedProvider.name
+          }
+        }
+      }
+      
+      return matchesSearch && matchesStatus && matchesCampus && matchesProvider
     })
 
     // Sort the filtered results with enhanced sorting logic
@@ -872,7 +900,7 @@ export default function PatientList() {
     })
 
     return filtered
-  }, [patients, searchTerm, statusFilter, campusFilter, sortField, sortDirection, patientAppointments])
+  }, [patients, searchTerm, statusFilter, campusFilter, providerFilter, sortField, sortDirection, patientAppointments, providers])
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -1017,6 +1045,25 @@ export default function PatientList() {
             </SelectContent>
           </Select>
         </div>
+        <div className="w-48">
+          <Select value={providerFilter} onValueChange={setProviderFilter} data-testid="filter-ordering-md">
+            <SelectTrigger>
+              <SelectValue placeholder="Filter by provider" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Providers</SelectItem>
+              {isLoadingProviders ? (
+                <SelectItem value="loading" disabled>Loading providers...</SelectItem>
+              ) : (
+                providers.map(provider => (
+                  <SelectItem key={provider.id} value={provider.id.toString()}>
+                    {provider.name}
+                  </SelectItem>
+                ))
+              )}
+            </SelectContent>
+          </Select>
+        </div>
         <div className="flex gap-2">
           <Button 
             onClick={handleDownloadCSV}
@@ -1056,7 +1103,7 @@ export default function PatientList() {
         <Card>
           <CardContent className="p-8 text-center">
             <p className="text-gray-500">
-              {searchTerm || statusFilter !== 'all' || campusFilter !== 'all' ? 'No patients found matching your filters.' : 'No patients found. Create your first patient to get started.'}
+              {searchTerm || statusFilter !== 'all' || campusFilter !== 'all' || providerFilter !== 'all' ? 'No patients found matching your filters.' : 'No patients found. Create your first patient to get started.'}
             </p>
           </CardContent>
         </Card>

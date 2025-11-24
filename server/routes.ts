@@ -989,6 +989,267 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Provider Routes (Owner-only)
+  app.get('/api/providers', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Note: Allowing all org members to view providers for form dropdowns
+      // Only mutations require owner role
+      const providers = await storage.getOrganizationProviders(user.currentOrganizationId);
+      res.json(providers);
+    } catch (error) {
+      console.error('Error fetching providers:', error);
+      res.status(500).json({ error: 'Failed to fetch providers' });
+    }
+  });
+
+  app.post('/api/providers', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Get user's role - only owners can add providers
+      const currentOrg = await storage.getUserCurrentOrganization(userId);
+      if (currentOrg?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only organization owners can add providers' });
+      }
+
+      const { name, npi, taxId } = req.body;
+      
+      if (!name || !npi || !taxId) {
+        return res.status(400).json({ error: 'Name, NPI, and Tax ID are required' });
+      }
+
+      const provider = await storage.createProvider({
+        organizationId: user.currentOrganizationId,
+        name,
+        npi,
+        taxId,
+      });
+      
+      res.json(provider);
+    } catch (error) {
+      console.error('Error creating provider:', error);
+      res.status(500).json({ error: 'Failed to create provider' });
+    }
+  });
+
+  app.put('/api/providers/:id', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Get user's role - only owners can update providers
+      const currentOrg = await storage.getUserCurrentOrganization(userId);
+      if (currentOrg?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only organization owners can update providers' });
+      }
+
+      const providerId = parseInt(req.params.id);
+      const { name, npi, taxId } = req.body;
+      
+      const provider = await storage.updateProvider(providerId, { name, npi, taxId }, user.currentOrganizationId);
+      
+      if (!provider) {
+        return res.status(404).json({ error: 'Provider not found' });
+      }
+
+      res.json(provider);
+    } catch (error) {
+      console.error('Error updating provider:', error);
+      res.status(500).json({ error: 'Failed to update provider' });
+    }
+  });
+
+  app.delete('/api/providers/:id', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Get user's role - only owners can delete providers
+      const currentOrg = await storage.getUserCurrentOrganization(userId);
+      if (currentOrg?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only organization owners can delete providers' });
+      }
+
+      const providerId = parseInt(req.params.id);
+      const success = await storage.deleteProvider(providerId, user.currentOrganizationId);
+      
+      if (!success) {
+        return res.status(404).json({ error: 'Provider not found' });
+      }
+
+      res.json({ message: 'Provider deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting provider:', error);
+      res.status(500).json({ error: 'Failed to delete provider' });
+    }
+  });
+
+  // Practice Location Routes (Owner-only)
+  app.get('/api/practice-locations', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Note: Allowing all org members to view practice locations for form dropdowns
+      // Only mutations require owner role
+      const locations = await storage.getOrganizationPracticeLocations(user.currentOrganizationId);
+      res.json(locations);
+    } catch (error) {
+      console.error('Error fetching practice locations:', error);
+      res.status(500).json({ error: 'Failed to fetch practice locations' });
+    }
+  });
+
+  app.post('/api/practice-locations', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Get user's role - only owners can add practice locations
+      const currentOrg = await storage.getUserCurrentOrganization(userId);
+      if (currentOrg?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only organization owners can add practice locations' });
+      }
+
+      const { practiceName, street, suite, city, state, zipCode } = req.body;
+      
+      if (!practiceName || !street || !city || !state || !zipCode) {
+        return res.status(400).json({ error: 'Practice name, street, city, state, and ZIP code are required' });
+      }
+
+      const location = await storage.createPracticeLocation({
+        organizationId: user.currentOrganizationId,
+        practiceName,
+        street,
+        suite: suite || null,
+        city,
+        state,
+        zipCode,
+      });
+      
+      res.json(location);
+    } catch (error) {
+      console.error('Error creating practice location:', error);
+      res.status(500).json({ error: 'Failed to create practice location' });
+    }
+  });
+
+  app.put('/api/practice-locations/:id', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Get user's role - only owners can update practice locations
+      const currentOrg = await storage.getUserCurrentOrganization(userId);
+      if (currentOrg?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only organization owners can update practice locations' });
+      }
+
+      const locationId = parseInt(req.params.id);
+      const { practiceName, street, suite, city, state, zipCode } = req.body;
+      
+      const location = await storage.updatePracticeLocation(
+        locationId, 
+        { practiceName, street, suite, city, state, zipCode }, 
+        user.currentOrganizationId
+      );
+      
+      if (!location) {
+        return res.status(404).json({ error: 'Practice location not found' });
+      }
+
+      res.json(location);
+    } catch (error) {
+      console.error('Error updating practice location:', error);
+      res.status(500).json({ error: 'Failed to update practice location' });
+    }
+  });
+
+  app.delete('/api/practice-locations/:id', async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+    
+    try {
+      const user = await storage.getUser(userId);
+      if (!user || !user.currentOrganizationId) {
+        return res.status(400).json({ error: 'User not associated with an organization' });
+      }
+
+      // Get user's role - only owners can delete practice locations
+      const currentOrg = await storage.getUserCurrentOrganization(userId);
+      if (currentOrg?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only organization owners can delete practice locations' });
+      }
+
+      const locationId = parseInt(req.params.id);
+      const success = await storage.deletePracticeLocation(locationId, user.currentOrganizationId);
+      
+      if (!success) {
+        return res.status(404).json({ error: 'Practice location not found' });
+      }
+
+      res.json({ message: 'Practice location deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting practice location:', error);
+      res.status(500).json({ error: 'Failed to delete practice location' });
+    }
+  });
+
   // Store debug requests in memory for retrieval (moved to top)
   let debugRequests: any[] = [];
 

@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Users, Building2, UserPlus, Settings, Copy, Check } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { Users, Building2, UserPlus, Settings, Copy, Check, Stethoscope, MapPin, Plus, Edit2, Trash2 } from "lucide-react";
 
 interface OrganizationMember {
   id: number;
@@ -28,6 +29,29 @@ interface Organization {
   createdAt: string;
 }
 
+interface Provider {
+  id: number;
+  organizationId: number;
+  name: string;
+  npi: string;
+  taxId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface PracticeLocation {
+  id: number;
+  organizationId: number;
+  practiceName: string;
+  street: string;
+  suite?: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export default function OrganizationManagement() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
@@ -41,18 +65,52 @@ export default function OrganizationManagement() {
     message: string;
   } | null>(null);
   const [copiedPassword, setCopiedPassword] = useState(false);
+  
+  // Provider state
+  const [showProviderForm, setShowProviderForm] = useState(false);
+  const [editingProvider, setEditingProvider] = useState<Provider | null>(null);
+  const [providerName, setProviderName] = useState("");
+  const [providerNpi, setProviderNpi] = useState("");
+  const [providerTaxId, setProviderTaxId] = useState("");
+  
+  // Practice Location state
+  const [showLocationForm, setShowLocationForm] = useState(false);
+  const [editingLocation, setEditingLocation] = useState<PracticeLocation | null>(null);
+  const [locationPracticeName, setLocationPracticeName] = useState("");
+  const [locationStreet, setLocationStreet] = useState("");
+  const [locationSuite, setLocationSuite] = useState("");
+  const [locationCity, setLocationCity] = useState("");
+  const [locationState, setLocationState] = useState("");
+  const [locationZipCode, setLocationZipCode] = useState("");
+  
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  
+  // Check if current user is owner
+  const isOwner = user?.role === 'owner';
 
   // Fetch organization details
-  const { data: organization, isLoading: orgLoading } = useQuery({
+  const { data: organization, isLoading: orgLoading } = useQuery<Organization>({
     queryKey: ["/api/organization"],
     retry: false,
   });
 
   // Fetch organization members
-  const { data: members = [], isLoading: membersLoading } = useQuery({
+  const { data: members = [], isLoading: membersLoading } = useQuery<OrganizationMember[]>({
     queryKey: ["/api/organization/members"],
+    retry: false,
+  });
+
+  // Fetch providers
+  const { data: providers = [], isLoading: providersLoading } = useQuery<Provider[]>({
+    queryKey: ["/api/providers"],
+    retry: false,
+  });
+
+  // Fetch practice locations
+  const { data: practiceLocations = [], isLoading: locationsLoading } = useQuery<PracticeLocation[]>({
+    queryKey: ["/api/practice-locations"],
     retry: false,
   });
 
@@ -175,6 +233,144 @@ export default function OrganizationManagement() {
     },
   });
 
+  // Provider mutations
+  const createProviderMutation = useMutation({
+    mutationFn: async (providerData: { name: string; npi: string; taxId: string }) => {
+      const response = await apiRequest("POST", "/api/providers", providerData);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/providers"] });
+      setShowProviderForm(false);
+      resetProviderForm();
+      toast({
+        title: "Success",
+        description: "Provider created successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create provider",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateProviderMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: { name: string; npi: string; taxId: string } }) => {
+      const response = await apiRequest("PUT", `/api/providers/${id}`, data);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/providers"] });
+      setEditingProvider(null);
+      setShowProviderForm(false);
+      resetProviderForm();
+      toast({
+        title: "Success",
+        description: "Provider updated successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update provider",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteProviderMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await apiRequest("DELETE", `/api/providers/${id}`);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/providers"] });
+      toast({
+        title: "Success",
+        description: "Provider deleted successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete provider",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Practice Location mutations
+  const createLocationMutation = useMutation({
+    mutationFn: async (locationData: { practiceName: string; street: string; suite?: string; city: string; state: string; zipCode: string }) => {
+      const response = await apiRequest("POST", "/api/practice-locations", locationData);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/practice-locations"] });
+      setShowLocationForm(false);
+      resetLocationForm();
+      toast({
+        title: "Success",
+        description: "Practice location created successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create practice location",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateLocationMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: { practiceName: string; street: string; suite?: string; city: string; state: string; zipCode: string } }) => {
+      const response = await apiRequest("PUT", `/api/practice-locations/${id}`, data);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/practice-locations"] });
+      setEditingLocation(null);
+      setShowLocationForm(false);
+      resetLocationForm();
+      toast({
+        title: "Success",
+        description: "Practice location updated successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update practice location",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteLocationMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await apiRequest("DELETE", `/api/practice-locations/${id}`);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/practice-locations"] });
+      toast({
+        title: "Success",
+        description: "Practice location deleted successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete practice location",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleInviteUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteEmail.trim() || !inviteName.trim()) {
@@ -232,6 +428,147 @@ export default function OrganizationManagement() {
       case 'user': return 'outline';
       default: return 'outline';
     }
+  };
+
+  // Provider handlers
+  const resetProviderForm = () => {
+    setProviderName("");
+    setProviderNpi("");
+    setProviderTaxId("");
+    setEditingProvider(null);
+  };
+
+  const handleAddProvider = () => {
+    resetProviderForm();
+    setShowProviderForm(true);
+  };
+
+  const handleEditProvider = (provider: Provider) => {
+    setEditingProvider(provider);
+    setProviderName(provider.name);
+    setProviderNpi(provider.npi);
+    setProviderTaxId(provider.taxId);
+    setShowProviderForm(true);
+  };
+
+  const handleSubmitProvider = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!providerName.trim() || !providerNpi.trim() || !providerTaxId.trim()) {
+      toast({
+        title: "Error",
+        description: "All fields are required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (providerNpi.length !== 10 || !/^\d+$/.test(providerNpi)) {
+      toast({
+        title: "Error",
+        description: "NPI must be exactly 10 digits",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (providerTaxId.length !== 9 || !/^\d+$/.test(providerTaxId)) {
+      toast({
+        title: "Error",
+        description: "Tax ID must be exactly 9 digits",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const providerData = {
+      name: providerName,
+      npi: providerNpi,
+      taxId: providerTaxId,
+    };
+
+    if (editingProvider) {
+      updateProviderMutation.mutate({ id: editingProvider.id, data: providerData });
+    } else {
+      createProviderMutation.mutate(providerData);
+    }
+  };
+
+  const handleDeleteProvider = (provider: Provider) => {
+    if (confirm(`Are you sure you want to delete provider "${provider.name}"?`)) {
+      deleteProviderMutation.mutate(provider.id);
+    }
+  };
+
+  const handleCancelProvider = () => {
+    setShowProviderForm(false);
+    resetProviderForm();
+  };
+
+  // Practice Location handlers
+  const resetLocationForm = () => {
+    setLocationPracticeName("");
+    setLocationStreet("");
+    setLocationSuite("");
+    setLocationCity("");
+    setLocationState("");
+    setLocationZipCode("");
+    setEditingLocation(null);
+  };
+
+  const handleAddLocation = () => {
+    resetLocationForm();
+    setShowLocationForm(true);
+  };
+
+  const handleEditLocation = (location: PracticeLocation) => {
+    setEditingLocation(location);
+    setLocationPracticeName(location.practiceName);
+    setLocationStreet(location.street);
+    setLocationSuite(location.suite || "");
+    setLocationCity(location.city);
+    setLocationState(location.state);
+    setLocationZipCode(location.zipCode);
+    setShowLocationForm(true);
+  };
+
+  const handleSubmitLocation = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!locationPracticeName.trim() || !locationStreet.trim() || !locationCity.trim() || !locationState.trim() || !locationZipCode.trim()) {
+      toast({
+        title: "Error",
+        description: "All fields except Suite/Unit are required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const locationData = {
+      practiceName: locationPracticeName,
+      street: locationStreet,
+      suite: locationSuite || undefined,
+      city: locationCity,
+      state: locationState,
+      zipCode: locationZipCode,
+    };
+
+    if (editingLocation) {
+      updateLocationMutation.mutate({ id: editingLocation.id, data: locationData });
+    } else {
+      createLocationMutation.mutate(locationData);
+    }
+  };
+
+  const handleDeleteLocation = (location: PracticeLocation) => {
+    if (confirm(`Are you sure you want to delete practice location "${location.practiceName}"?`)) {
+      deleteLocationMutation.mutate(location.id);
+    }
+  };
+
+  const handleCancelLocation = () => {
+    setShowLocationForm(false);
+    resetLocationForm();
   };
 
   if (orgLoading) {
@@ -491,6 +828,344 @@ export default function OrganizationManagement() {
                     )}
                   </div>
                   {index < members.length - 1 && <Separator />}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Providers (Ordering MDs) */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Stethoscope className="h-5 w-5" />
+                Providers (Ordering MDs) ({providers.length})
+              </CardTitle>
+              <CardDescription>
+                {isOwner 
+                  ? "Manage ordering physicians for your organization" 
+                  : "View ordering physicians (owner-only management)"}
+              </CardDescription>
+            </div>
+            {isOwner && !showProviderForm && (
+              <Button 
+                onClick={handleAddProvider}
+                data-testid="button-add-provider"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Provider
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {showProviderForm && isOwner && (
+            <form onSubmit={handleSubmitProvider} className="mb-6 p-4 border rounded-lg bg-gray-50">
+              <h3 className="font-semibold mb-4">
+                {editingProvider ? "Edit Provider" : "Add New Provider"}
+              </h3>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="providerName">Provider Name</Label>
+                  <Input
+                    id="providerName"
+                    data-testid="input-provider-name"
+                    value={providerName}
+                    onChange={(e) => setProviderName(e.target.value)}
+                    placeholder="Dr. John Smith"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="providerNpi">NPI (10 digits)</Label>
+                    <Input
+                      id="providerNpi"
+                      data-testid="input-provider-npi"
+                      value={providerNpi}
+                      onChange={(e) => setProviderNpi(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="1234567890"
+                      maxLength={10}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="providerTaxId">Tax ID (9 digits)</Label>
+                    <Input
+                      id="providerTaxId"
+                      data-testid="input-provider-tax-id"
+                      value={providerTaxId}
+                      onChange={(e) => setProviderTaxId(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                      placeholder="123456789"
+                      maxLength={9}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    type="submit" 
+                    data-testid="button-save-provider"
+                    disabled={createProviderMutation.isPending || updateProviderMutation.isPending}
+                  >
+                    {editingProvider ? "Update Provider" : "Create Provider"}
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    data-testid="button-cancel-provider"
+                    onClick={handleCancelProvider}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {providersLoading ? (
+            <div className="text-center py-4">Loading providers...</div>
+          ) : providers.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              {isOwner 
+                ? "No providers found. Add your first provider to get started!"
+                : "No providers have been added yet."}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {providers.map((provider: Provider, index: number) => (
+                <div key={provider.id}>
+                  <div 
+                    className="flex items-center justify-between p-4 rounded-lg border"
+                    data-testid={`card-provider-${provider.id}`}
+                  >
+                    <div className="flex-1">
+                      <h3 className="font-medium" data-testid={`text-provider-name-${provider.id}`}>
+                        {provider.name}
+                      </h3>
+                      <div className="mt-2 space-y-1 text-sm text-gray-600">
+                        <p data-testid={`text-provider-npi-${provider.id}`}>
+                          <span className="font-medium">NPI:</span> {provider.npi}
+                        </p>
+                        <p data-testid={`text-provider-tax-id-${provider.id}`}>
+                          <span className="font-medium">Tax ID:</span> {provider.taxId}
+                        </p>
+                      </div>
+                    </div>
+                    {isOwner && (
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={`button-edit-provider-${provider.id}`}
+                          onClick={() => handleEditProvider(provider)}
+                        >
+                          <Edit2 className="h-4 w-4 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={`button-delete-provider-${provider.id}`}
+                          onClick={() => handleDeleteProvider(provider)}
+                          disabled={deleteProviderMutation.isPending}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Delete
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  {index < providers.length - 1 && <Separator />}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Practice Locations */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <MapPin className="h-5 w-5" />
+                Practice Locations ({practiceLocations.length})
+              </CardTitle>
+              <CardDescription>
+                {isOwner 
+                  ? "Manage practice locations for your organization" 
+                  : "View practice locations (owner-only management)"}
+              </CardDescription>
+            </div>
+            {isOwner && !showLocationForm && (
+              <Button 
+                onClick={handleAddLocation}
+                data-testid="button-add-location"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Location
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {showLocationForm && isOwner && (
+            <form onSubmit={handleSubmitLocation} className="mb-6 p-4 border rounded-lg bg-gray-50">
+              <h3 className="font-semibold mb-4">
+                {editingLocation ? "Edit Practice Location" : "Add New Practice Location"}
+              </h3>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="locationPracticeName">Practice Name</Label>
+                  <Input
+                    id="locationPracticeName"
+                    data-testid="input-location-practice-name"
+                    value={locationPracticeName}
+                    onChange={(e) => setLocationPracticeName(e.target.value)}
+                    placeholder="Main Medical Center"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="locationStreet">Street Address</Label>
+                    <Input
+                      id="locationStreet"
+                      data-testid="input-location-street"
+                      value={locationStreet}
+                      onChange={(e) => setLocationStreet(e.target.value)}
+                      placeholder="123 Main St"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="locationSuite">Suite/Unit (Optional)</Label>
+                    <Input
+                      id="locationSuite"
+                      data-testid="input-location-suite"
+                      value={locationSuite}
+                      onChange={(e) => setLocationSuite(e.target.value)}
+                      placeholder="Suite 200"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="locationCity">City</Label>
+                    <Input
+                      id="locationCity"
+                      data-testid="input-location-city"
+                      value={locationCity}
+                      onChange={(e) => setLocationCity(e.target.value)}
+                      placeholder="New York"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="locationState">State</Label>
+                    <Input
+                      id="locationState"
+                      data-testid="input-location-state"
+                      value={locationState}
+                      onChange={(e) => setLocationState(e.target.value)}
+                      placeholder="NY"
+                      maxLength={2}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="locationZipCode">ZIP Code</Label>
+                    <Input
+                      id="locationZipCode"
+                      data-testid="input-location-zip-code"
+                      value={locationZipCode}
+                      onChange={(e) => setLocationZipCode(e.target.value)}
+                      placeholder="10001"
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    type="submit" 
+                    data-testid="button-save-location"
+                    disabled={createLocationMutation.isPending || updateLocationMutation.isPending}
+                  >
+                    {editingLocation ? "Update Location" : "Create Location"}
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    data-testid="button-cancel-location"
+                    onClick={handleCancelLocation}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {locationsLoading ? (
+            <div className="text-center py-4">Loading practice locations...</div>
+          ) : practiceLocations.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              {isOwner 
+                ? "No practice locations found. Add your first location to get started!"
+                : "No practice locations have been added yet."}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {practiceLocations.map((location: PracticeLocation, index: number) => (
+                <div key={location.id}>
+                  <div 
+                    className="flex items-center justify-between p-4 rounded-lg border"
+                    data-testid={`card-location-${location.id}`}
+                  >
+                    <div className="flex-1">
+                      <h3 className="font-medium" data-testid={`text-location-practice-name-${location.id}`}>
+                        {location.practiceName}
+                      </h3>
+                      <div className="mt-2 space-y-1 text-sm text-gray-600">
+                        <p data-testid={`text-location-address-${location.id}`}>
+                          {location.street}
+                          {location.suite && `, ${location.suite}`}
+                        </p>
+                        <p data-testid={`text-location-city-state-zip-${location.id}`}>
+                          {location.city}, {location.state} {location.zipCode}
+                        </p>
+                      </div>
+                    </div>
+                    {isOwner && (
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={`button-edit-location-${location.id}`}
+                          onClick={() => handleEditLocation(location)}
+                        >
+                          <Edit2 className="h-4 w-4 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={`button-delete-location-${location.id}`}
+                          onClick={() => handleDeleteLocation(location)}
+                          disabled={deleteLocationMutation.isPending}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Delete
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  {index < practiceLocations.length - 1 && <Separator />}
                 </div>
               ))}
             </div>

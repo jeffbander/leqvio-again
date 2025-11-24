@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,11 +7,13 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { apiRequest } from '@/lib/queryClient'
-import { FileText, Send, Loader2, Pen, Upload, CheckCircle, ArrowRight, Camera, Image, X, Clipboard } from 'lucide-react'
+import { FileText, Send, Loader2, Pen, Upload, CheckCircle, ArrowRight, Camera, Image, X, Clipboard, AlertCircle } from 'lucide-react'
 import { DragDropFileUpload } from '@/components/DragDropFileUpload'
 import { useLocation } from 'wouter'
+import type { Provider, PracticeLocation } from '@shared/schema'
 
 // ICD-10 Diagnosis Codes for LEQVIO
 const PRIMARY_DIAGNOSIS_CODES = [
@@ -59,6 +61,12 @@ export default function ESignatureForm() {
     lastName: '',
     dateOfBirth: '',
     orderingMD: '',
+    providerId: null as number | null,
+    practiceLocationId: null as number | null,
+    prescriberNpi: '',
+    prescriberTaxId: '',
+    practiceName: '',
+    practiceAddress: '',
     diagnosis: [] as string[], // Changed to array for multiple selections
     phone: '',
     cellPhone: '',
@@ -78,6 +86,16 @@ export default function ESignatureForm() {
     copayProgram: false,
     ongoingSupport: false,
 
+  })
+
+  // Fetch providers
+  const { data: providers, isLoading: providersLoading } = useQuery<Provider[]>({
+    queryKey: ['/api/providers'],
+  })
+
+  // Fetch practice locations
+  const { data: practiceLocations, isLoading: practiceLocationsLoading } = useQuery<PracticeLocation[]>({
+    queryKey: ['/api/practice-locations'],
   })
 
   const createPatientMutation = useMutation({
@@ -284,6 +302,37 @@ export default function ESignatureForm() {
 
   const handleCheckboxChange = (field: 'copayProgram' | 'ongoingSupport', checked: boolean) => {
     setFormData(prev => ({ ...prev, [field]: checked }))
+  }
+
+  const handleProviderChange = (providerId: string) => {
+    const provider = providers?.find(p => p.id === parseInt(providerId))
+    if (provider) {
+      setFormData(prev => ({
+        ...prev,
+        providerId: provider.id,
+        orderingMD: provider.name,
+        prescriberNpi: provider.npi,
+        prescriberTaxId: provider.taxId,
+      }))
+    }
+  }
+
+  const handlePracticeLocationChange = (practiceLocationId: string) => {
+    const location = practiceLocations?.find(l => l.id === parseInt(practiceLocationId))
+    if (location) {
+      const address = [
+        location.street,
+        location.suite ? `Suite ${location.suite}` : '',
+        `${location.city}, ${location.state} ${location.zipCode}`
+      ].filter(Boolean).join(', ')
+      
+      setFormData(prev => ({
+        ...prev,
+        practiceLocationId: location.id,
+        practiceName: location.practiceName,
+        practiceAddress: address,
+      }))
+    }
   }
 
   // Signature handling - supporting both mouse and touch events
@@ -776,6 +825,74 @@ export default function ESignatureForm() {
 
         <Card>
           <CardHeader>
+            <CardTitle>Practice Location</CardTitle>
+            <CardDescription>Select the practice location for this patient</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <Label htmlFor="practiceLocation">Practice Location</Label>
+                {practiceLocationsLoading ? (
+                  <div className="flex items-center h-10 border border-input rounded-md px-3 bg-gray-50">
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    <span className="text-sm text-gray-500">Loading practice locations...</span>
+                  </div>
+                ) : practiceLocations && practiceLocations.length > 0 ? (
+                  <Select
+                    value={formData.practiceLocationId?.toString() || ''}
+                    onValueChange={handlePracticeLocationChange}
+                  >
+                    <SelectTrigger data-testid="select-practice-location">
+                      <SelectValue placeholder="Select a practice location" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {practiceLocations.map((location) => (
+                        <SelectItem key={location.id} value={location.id.toString()}>
+                          {location.practiceName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <div className="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+                    <AlertCircle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+                    <p className="text-sm text-yellow-700">
+                      No practice locations configured. Organization owners can add practice locations in Organization Settings.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {formData.practiceName && (
+                <div className="col-span-2">
+                  <Label htmlFor="practiceName">Practice Name</Label>
+                  <Input
+                    id="practiceName"
+                    value={formData.practiceName}
+                    readOnly
+                    className="bg-gray-50 text-gray-700 cursor-not-allowed"
+                  />
+                </div>
+              )}
+
+              {formData.practiceAddress && (
+                <div className="col-span-2">
+                  <Label htmlFor="practiceAddress">Practice Address</Label>
+                  <Input
+                    id="practiceAddress"
+                    data-testid="input-practice-address-readonly"
+                    value={formData.practiceAddress}
+                    readOnly
+                    className="bg-gray-50 text-gray-700 cursor-not-allowed"
+                  />
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Medical Information</CardTitle>
             <CardDescription>Provider and diagnosis details</CardDescription>
           </CardHeader>
@@ -783,18 +900,79 @@ export default function ESignatureForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="orderingMD">Ordering MD *</Label>
-                <Input
-                  id="orderingMD"
-                  name="orderingMD"
-                  value={formData.orderingMD}
-                  onChange={handleInputChange}
-                  required
-                  className={!formData.orderingMD.trim() ? 'border-red-300 focus:border-red-500' : ''}
-                />
+                {providersLoading ? (
+                  <div className="flex items-center h-10 border border-input rounded-md px-3 bg-gray-50">
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    <span className="text-sm text-gray-500">Loading providers...</span>
+                  </div>
+                ) : providers && providers.length > 0 ? (
+                  <Select
+                    value={formData.providerId?.toString() || ''}
+                    onValueChange={handleProviderChange}
+                  >
+                    <SelectTrigger 
+                      data-testid="select-ordering-md"
+                      className={!formData.providerId ? 'border-red-300' : ''}
+                    >
+                      <SelectValue placeholder="Select a provider" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {providers.map((provider) => (
+                        <SelectItem key={provider.id} value={provider.id.toString()}>
+                          {provider.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <div className="space-y-2">
+                    <Input
+                      id="orderingMD"
+                      name="orderingMD"
+                      value={formData.orderingMD}
+                      onChange={handleInputChange}
+                      placeholder="Enter provider name"
+                      className={!formData.orderingMD.trim() ? 'border-red-300 focus:border-red-500' : ''}
+                    />
+                    <div className="flex items-start gap-2 p-2 bg-yellow-50 border border-yellow-200 rounded-md">
+                      <AlertCircle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+                      <p className="text-xs text-yellow-700">
+                        No providers configured. Organization owners can add providers in Organization Settings.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 {!formData.orderingMD.trim() && (
                   <p className="text-sm text-red-600 mt-1">Ordering MD is required</p>
                 )}
               </div>
+
+              {formData.prescriberNpi && (
+                <div>
+                  <Label htmlFor="prescriberNpi">Prescriber NPI</Label>
+                  <Input
+                    id="prescriberNpi"
+                    data-testid="input-prescriber-npi-readonly"
+                    value={formData.prescriberNpi}
+                    readOnly
+                    className="bg-gray-50 text-gray-700 cursor-not-allowed"
+                  />
+                </div>
+              )}
+
+              {formData.prescriberTaxId && (
+                <div>
+                  <Label htmlFor="prescriberTaxId">Tax ID</Label>
+                  <Input
+                    id="prescriberTaxId"
+                    data-testid="input-tax-id-readonly"
+                    value={formData.prescriberTaxId}
+                    readOnly
+                    className="bg-gray-50 text-gray-700 cursor-not-allowed"
+                  />
+                </div>
+              )}
+
               <div className="col-span-2">
                 <Label>Diagnosis Codes *</Label>
                 <p className="text-sm text-gray-500 mb-3">Select one or more ICD-10 codes that apply to this patient</p>
