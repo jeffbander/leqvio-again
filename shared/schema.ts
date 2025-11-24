@@ -144,16 +144,43 @@ export type InsertCustomChain = z.infer<typeof insertCustomChainSchema>;
 export type ApiAnalytics = typeof apiAnalytics.$inferSelect;
 export type InsertApiAnalytics = z.infer<typeof insertApiAnalyticsSchema>;
 
+// Organization Providers (Ordering MDs)
+export const providers = pgTable("providers", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id),
+  name: text("name").notNull(),
+  npi: text("npi").notNull(), // 10-digit National Provider Identifier
+  taxId: text("tax_id").notNull(), // 9-digit Tax ID
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Organization Practice Locations
+export const practiceLocations = pgTable("practice_locations", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id),
+  practiceName: text("practice_name").notNull(),
+  street: text("street").notNull(),
+  suite: text("suite"), // Optional suite/unit number
+  city: text("city").notNull(),
+  state: text("state").notNull(),
+  zipCode: text("zip_code").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // LEQVIO Patient Management Tables
 
 export const patients = pgTable("patients", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id), // Link each patient to a user
   organizationId: integer("organization_id").notNull().references(() => organizations.id), // Link each patient to an organization
+  providerId: integer("provider_id").references(() => providers.id), // Link to provider (ordering MD)
+  practiceLocationId: integer("practice_location_id").references(() => practiceLocations.id), // Link to practice location
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   dateOfBirth: text("date_of_birth").notNull(),
-  orderingMD: text("ordering_md").notNull(),
+  orderingMD: text("ordering_md").notNull(), // Keep for backward compatibility
   diagnosis: text("diagnosis").notNull(),
   status: text("status").notNull().default("Pending Auth"),
   
@@ -248,6 +275,24 @@ export const organizationsRelations = relations(organizations, ({ many }) => ({
   users: many(users),
   patients: many(patients),
   memberships: many(organizationMemberships),
+  providers: many(providers),
+  practiceLocations: many(practiceLocations),
+}));
+
+export const providersRelations = relations(providers, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [providers.organizationId],
+    references: [organizations.id],
+  }),
+  patients: many(patients),
+}));
+
+export const practiceLocationsRelations = relations(practiceLocations, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [practiceLocations.organizationId],
+    references: [organizations.id],
+  }),
+  patients: many(patients),
 }));
 
 export const usersRelations = relations(users, ({ one, many }) => ({
@@ -278,6 +323,14 @@ export const patientsRelations = relations(patients, ({ one, many }) => ({
   organization: one(organizations, {
     fields: [patients.organizationId],
     references: [organizations.id],
+  }),
+  provider: one(providers, {
+    fields: [patients.providerId],
+    references: [providers.id],
+  }),
+  practiceLocation: one(practiceLocations, {
+    fields: [patients.practiceLocationId],
+    references: [practiceLocations.id],
   }),
   documents: many(patientDocuments),
   eSignatureForms: many(eSignatureForms),
@@ -333,6 +386,22 @@ export const userInviteSchema = z.object({
   role: z.enum(["owner", "admin", "member"]).default("member"),
 });
 
+// Provider and Practice Location schemas
+export const insertProviderSchema = createInsertSchema(providers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  npi: z.string().length(10, "NPI must be exactly 10 digits"),
+  taxId: z.string().length(9, "Tax ID must be exactly 9 digits"),
+});
+
+export const insertPracticeLocationSchema = createInsertSchema(practiceLocations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertPatientSchema = createInsertSchema(patients).omit({
   id: true,
   userId: true, // Will be set from authenticated user context
@@ -369,6 +438,12 @@ export type OrganizationMembership = typeof organizationMemberships.$inferSelect
 export type InsertOrganizationMembership = z.infer<typeof insertOrganizationMembershipSchema>;
 export type OrganizationRegister = z.infer<typeof organizationRegisterSchema>;
 export type UserInvite = z.infer<typeof userInviteSchema>;
+
+// Provider and Practice Location types
+export type Provider = typeof providers.$inferSelect;
+export type InsertProvider = z.infer<typeof insertProviderSchema>;
+export type PracticeLocation = typeof practiceLocations.$inferSelect;
+export type InsertPracticeLocation = z.infer<typeof insertPracticeLocationSchema>;
 
 // Types for new tables
 export type Patient = typeof patients.$inferSelect;

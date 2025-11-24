@@ -1,0 +1,75 @@
+Here’s a clean, developer-ready version written **exactly the way Replit freelancers expect**: clear, scoped, and action-oriented.
+
+You can paste this directly into Replit:
+
+---
+
+### **Project Requirements**
+
+We need to update our app to support managing doctors and practice locations at the **Organization level**, and have those values populate dropdowns and autofill fields in the form.
+
+---
+
+### **1. Organization Page Updates**
+
+#### **A. Providers (Ordering MDs)**
+
+Add a **Providers** section to the Organization Settings page.
+
+* Only the **Org Owner** can add, edit, or delete providers.
+* Each provider should include:
+
+  * **Name**
+  * **NPI** (10-digit)
+  * **Tax ID** (9-digit)
+
+These providers will populate the **Ordering MD** dropdown in forms.
+
+---
+
+#### **B. Practice Locations**
+
+Add a **Practice Locations** section to the Organization Settings page.
+
+* Only the **Org Owner** can add, edit, or delete practice locations.
+* Each practice location should include:
+
+  * **Practice Name**
+  * **Full Address:**
+
+    * Street
+    * Suite/Unit (optional)
+    * City
+    * State
+    * ZIP Code
+
+These locations will populate the **Practice Name** dropdown in forms.
+
+---
+
+### **2. Form Behavior**
+
+#### **Ordering MD Field**
+
+* Convert to a **dropdown** populated by the Providers list.
+* When an MD is selected, the form should **auto-fill**:
+
+  * **Prescriber NPI**
+  * **Tax ID**
+* Auto-filled values should be **read-only**.
+
+#### **Practice Name Field**
+
+* Convert to a **dropdown** populated by Practice Locations.
+* Selecting a practice should **auto-fill the full address** into the completed form.
+
+---
+
+### **3. Filtering / Reporting**
+
+* Add **Ordering MD** as a filter option (where filters are already supported).
+* Filtering by an MD should show only forms associated with that provider.
+
+---
+
+If you'd like, I can also create a more condensed “Replit job post” version or add acceptance criteria.
