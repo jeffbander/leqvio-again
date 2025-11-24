@@ -449,15 +449,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get user's current organization with role
       const currentOrg = await storage.getUserCurrentOrganization(user.id);
       
+      // Return flat user object (matching /api/auth/user structure and frontend User type)
       res.json({ 
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name, 
-          organizationId: user.currentOrganizationId,
-          role: currentOrg?.role || 'owner' 
-        },
-        organization
+        id: user.id, 
+        email: user.email, 
+        name: user.name, 
+        organizationId: user.currentOrganizationId,
+        role: currentOrg?.role || 'owner',
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt
       });
     } catch (error) {
       console.error('Registration error:', error);
@@ -495,14 +495,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get user's current organization with role
       const currentOrg = await storage.getUserCurrentOrganization(user.id);
       
+      // Return flat user object (matching /api/auth/user structure and frontend User type)
       res.json({ 
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          name: user.name, 
-          organizationId: user.currentOrganizationId,
-          role: currentOrg?.role || 'user' 
-        }
+        id: user.id, 
+        email: user.email, 
+        name: user.name, 
+        organizationId: user.currentOrganizationId,
+        role: currentOrg?.role || 'user',
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt
       });
     } catch (error) {
       console.error('Login error:', error);
@@ -1708,7 +1709,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         id: user.id,
         email: user.email,
         name: user.name,
-        currentOrganizationId: user.currentOrganizationId,
+        organizationId: user.currentOrganizationId,
         role: currentOrg?.role || 'user',
         createdAt: user.createdAt,
         lastLoginAt: user.lastLoginAt
