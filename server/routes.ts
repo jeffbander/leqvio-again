@@ -13,7 +13,7 @@ import { sendEmail } from "./email-service";
 import { googleSheetsService } from "./google-sheets-service";
 import { setupAppsheetRoutes } from "./appsheet-routes-fixed";
 import { registerUser, loginUser, requireAuth as legacyRequireAuth, getUserFromSession } from "./password-auth";
-import { clerkMiddleware, requireAuth, getUserFromClerk, linkClerkUserToAccount } from "./clerk-auth";
+import { createClerkMiddleware, requireAuth, getUserFromClerk, linkClerkUserToAccount } from "./clerk-auth";
 // Using the openai instance directly instead of a service object
 
 // Helper function to add insurance changes to patient notes
@@ -392,7 +392,7 @@ const analyticsMiddleware = (req: any, res: any, next: any) => {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Apply Clerk middleware first
-  app.use(clerkMiddleware());
+  app.use(createClerkMiddleware());
   
   // Apply Clerk user linking middleware
   app.use(linkClerkUserToAccount);

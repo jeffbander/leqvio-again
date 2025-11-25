@@ -1,8 +1,15 @@
-import { clerkMiddleware, requireAuth as clerkRequireAuth, getAuth } from "@clerk/express";
+import { clerkMiddleware, requireAuth as clerkRequireAuth, getAuth, clerkClient } from "@clerk/express";
 import { storage } from "./storage";
 import type { Request, Response, NextFunction } from "express";
 
-export { clerkMiddleware, getAuth };
+export function createClerkMiddleware() {
+  return clerkMiddleware({
+    publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
+    secretKey: process.env.CLERK_SECRET_KEY,
+  });
+}
+
+export { getAuth, clerkClient };
 
 export interface ClerkAuthRequest extends Request {
   auth?: {
@@ -21,7 +28,6 @@ export async function linkClerkUserToAccount(req: ClerkAuthRequest, res: Respons
 
     const clerkUserId = auth.userId;
     
-    const clerkClient = await import("@clerk/express").then(m => m.clerkClient);
     const clerkUser = await clerkClient.users.getUser(clerkUserId);
     const userEmail = clerkUser.emailAddresses[0]?.emailAddress;
 
