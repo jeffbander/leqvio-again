@@ -3,9 +3,17 @@ import { storage } from "./storage";
 import type { Request, Response, NextFunction } from "express";
 
 export function createClerkMiddleware() {
+  const publishableKey = process.env.CLERK_PUBLISHABLE_KEY;
+  const secretKey = process.env.CLERK_SECRET_KEY;
+  
+  console.log("Clerk Config - Publishable Key exists:", !!publishableKey);
+  console.log("Clerk Config - Publishable Key starts with pk_:", publishableKey?.startsWith("pk_"));
+  console.log("Clerk Config - Publishable Key length:", publishableKey?.length);
+  console.log("Clerk Config - Secret Key exists:", !!secretKey);
+  
   return clerkMiddleware({
-    publishableKey: process.env.CLERK_PUBLISHABLE_KEY,
-    secretKey: process.env.CLERK_SECRET_KEY,
+    publishableKey,
+    secretKey,
   });
 }
 
