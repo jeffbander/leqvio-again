@@ -61,8 +61,10 @@ export interface IStorage {
   // User management
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByClerkId(clerkUserId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, updates: Partial<InsertUser>): Promise<User>;
+  linkClerkUser(userId: number, clerkUserId: string): Promise<void>;
   updateUserLastLogin(id: number): Promise<void>;
   updateUserProfile(id: number, updates: { name: string; email: string }): Promise<User>;
   updateUserPassword(id: number, hashedPassword: string): Promise<void>;
@@ -222,6 +224,18 @@ export class DatabaseStorage implements IStorage {
   async getUserByEmail(email: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.email, email));
     return user || undefined;
+  }
+
+  async getUserByClerkId(clerkUserId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.clerkUserId, clerkUserId));
+    return user || undefined;
+  }
+
+  async linkClerkUser(userId: number, clerkUserId: string): Promise<void> {
+    await db
+      .update(users)
+      .set({ clerkUserId })
+      .where(eq(users.id, userId));
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {

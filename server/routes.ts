@@ -12,7 +12,8 @@ import { generateLEQVIOPDF } from "./pdf-generator";
 import { sendEmail } from "./email-service";
 import { googleSheetsService } from "./google-sheets-service";
 import { setupAppsheetRoutes } from "./appsheet-routes-fixed";
-import { registerUser, loginUser, requireAuth, getUserFromSession } from "./password-auth";
+import { registerUser, loginUser, requireAuth as legacyRequireAuth, getUserFromSession } from "./password-auth";
+import { clerkMiddleware, requireAuth, getUserFromClerk, linkClerkUserToAccount } from "./clerk-auth";
 // Using the openai instance directly instead of a service object
 
 // Helper function to add insurance changes to patient notes
@@ -390,17 +391,11 @@ const analyticsMiddleware = (req: any, res: any, next: any) => {
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Session configuration
-  app.use(session({
-    secret: process.env.SESSION_SECRET || 'fallback-secret-key',
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      secure: false, // Set to true in production with HTTPS
-      httpOnly: true,
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    },
-  }));
+  // Apply Clerk middleware first
+  app.use(clerkMiddleware());
+  
+  // Apply Clerk user linking middleware
+  app.use(linkClerkUserToAccount);
 
   // Apply analytics middleware to all routes
   app.use(analyticsMiddleware);
@@ -508,6 +503,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Login error:', error);
       res.status(400).json({ error: 'Login failed' });
+    }
+  });
+
+  // New Clerk-based user route
+  app.get('/api/auth/user', requireAuth, async (req, res) => {
+    try {
+      const user = await getUserFromClerk(req);
+      
+      if (!user) {
+        return res.status(401).json({ error: 'User not found' });
+      }
+      
+      res.json(user);
+    } catch (error) {
+      console.error('Error fetching user:', error);
+      res.status(500).json({ error: 'Failed to fetch user' });
     }
   });
 
