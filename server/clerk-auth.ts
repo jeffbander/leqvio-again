@@ -22,61 +22,79 @@ export async function linkClerkUserToAccount(req: ClerkAuthRequest, res: Respons
   try {
     const auth = getAuth(req);
     
+    // If no auth or user ID, just continue
     if (!auth?.userId) {
       return next();
     }
 
     const clerkUserId = auth.userId;
     
-    const clerkUser = await clerkClient.users.getUser(clerkUserId);
+    // First check if user is already linked in our database
+    let dbUser = await storage.getUserByClerkId(clerkUserId);
+    
+    if (dbUser) {
+      // User already linked, just attach to request and continue
+      (req as any).dbUser = dbUser;
+      return next();
+    }
+    
+    // Need to fetch Clerk user details for linking/creation
+    let clerkUser;
+    try {
+      clerkUser = await clerkClient.users.getUser(clerkUserId);
+    } catch (clerkError) {
+      console.error("Error fetching Clerk user:", clerkError);
+      return next();
+    }
+    
     const userEmail = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase();
 
     if (!userEmail) {
-      return res.status(400).json({ error: "No email found for Clerk user" });
+      console.error("No email found for Clerk user");
+      return next();
     }
 
-    let dbUser = await storage.getUserByClerkId(clerkUserId);
+    // Try to find existing user by email (case-insensitive lookup in storage)
+    dbUser = await storage.getUserByEmail(userEmail);
     
-    if (!dbUser) {
-      // Try to find existing user by email (case-insensitive lookup in storage)
-      dbUser = await storage.getUserByEmail(userEmail);
+    if (dbUser && !dbUser.clerkUserId) {
+      // Link existing user to Clerk
+      await storage.linkClerkUser(dbUser.id, clerkUserId);
+    } else if (!dbUser) {
+      // Create new user
+      dbUser = await storage.createUser({
+        email: userEmail,
+        name: clerkUser.firstName && clerkUser.lastName 
+          ? `${clerkUser.firstName} ${clerkUser.lastName}` 
+          : clerkUser.firstName || userEmail,
+        clerkUserId: clerkUserId,
+      });
       
-      if (dbUser && !dbUser.clerkUserId) {
-        await storage.linkClerkUser(dbUser.id, clerkUserId);
-      } else if (!dbUser) {
-        dbUser = await storage.createUser({
-          email: userEmail,
-          name: clerkUser.firstName && clerkUser.lastName 
-            ? `${clerkUser.firstName} ${clerkUser.lastName}` 
-            : clerkUser.firstName || clerkUser.emailAddresses[0]?.emailAddress || null,
-          clerkUserId: clerkUserId,
-        });
-        
-        const defaultOrg = await storage.createOrganization({
-          name: `${clerkUser.firstName || 'User'}'s Organization`,
-          description: 'Created via Clerk authentication',
-        });
-        
-        await storage.addOrganizationMember({
-          userId: dbUser.id,
-          organizationId: defaultOrg.id,
-          role: 'owner',
-        });
-        
-        await storage.updateUser(dbUser.id, {
-          currentOrganizationId: defaultOrg.id,
-        });
-      }
+      const defaultOrg = await storage.createOrganization({
+        name: `${clerkUser.firstName || 'User'}'s Organization`,
+        description: 'Created via Clerk authentication',
+      });
+      
+      await storage.addOrganizationMember({
+        userId: dbUser.id,
+        organizationId: defaultOrg.id,
+        role: 'owner',
+      });
+      
+      await storage.updateUser(dbUser.id, {
+        currentOrganizationId: defaultOrg.id,
+      });
     }
 
-    await storage.updateUserLastLogin(dbUser.id);
-    
-    (req as any).dbUser = dbUser;
+    if (dbUser) {
+      await storage.updateUserLastLogin(dbUser.id);
+      (req as any).dbUser = dbUser;
+    }
     
     next();
   } catch (error) {
     console.error("Error linking Clerk user:", error);
-    next(error);
+    next();
   }
 }
 
