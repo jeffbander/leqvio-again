@@ -16,8 +16,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name"),
-  password: text("password"), // Hashed password for authentication (nullable for Clerk users)
-  clerkUserId: text("clerk_user_id").unique(), // Clerk user ID for linked accounts
+  password: text("password").notNull(), // Hashed password for authentication
   currentOrganizationId: integer("current_organization_id").references(() => organizations.id), // Currently selected organization
   tempPassword: text("temp_password"), // Store temporary password for display (only for newly invited users)
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -151,7 +150,7 @@ export const providers = pgTable("providers", {
   organizationId: integer("organization_id").notNull().references(() => organizations.id),
   name: text("name").notNull(),
   npi: text("npi").notNull(), // 10-digit National Provider Identifier
-  taxId: text("tax_id"), // 9-digit Tax ID (optional)
+  taxId: text("tax_id").notNull(), // 9-digit Tax ID
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -394,11 +393,7 @@ export const insertProviderSchema = createInsertSchema(providers).omit({
   updatedAt: true,
 }).extend({
   npi: z.string().length(10, "NPI must be exactly 10 digits"),
-  taxId: z.union([
-    z.string().length(9, "Tax ID must be exactly 9 digits"),
-    z.literal(""),
-    z.null()
-  ]).optional(),
+  taxId: z.string().length(9, "Tax ID must be exactly 9 digits"),
 });
 
 export const insertPracticeLocationSchema = createInsertSchema(practiceLocations).omit({
