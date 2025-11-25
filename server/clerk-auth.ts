@@ -29,7 +29,7 @@ export async function linkClerkUserToAccount(req: ClerkAuthRequest, res: Respons
     const clerkUserId = auth.userId;
     
     const clerkUser = await clerkClient.users.getUser(clerkUserId);
-    const userEmail = clerkUser.emailAddresses[0]?.emailAddress;
+    const userEmail = clerkUser.emailAddresses[0]?.emailAddress?.toLowerCase();
 
     if (!userEmail) {
       return res.status(400).json({ error: "No email found for Clerk user" });
@@ -38,6 +38,7 @@ export async function linkClerkUserToAccount(req: ClerkAuthRequest, res: Respons
     let dbUser = await storage.getUserByClerkId(clerkUserId);
     
     if (!dbUser) {
+      // Try to find existing user by email (case-insensitive lookup in storage)
       dbUser = await storage.getUserByEmail(userEmail);
       
       if (dbUser && !dbUser.clerkUserId) {
