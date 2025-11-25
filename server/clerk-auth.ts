@@ -11,6 +11,23 @@ export function createClerkMiddleware() {
 
 export { getAuth, clerkClient };
 
+// Helper function to get user ID from Clerk-authenticated request
+export function getUserIdFromRequest(req: Request): number | null {
+  // First try to get from dbUser (set by linkClerkUserToAccount middleware)
+  const dbUser = (req as any).dbUser;
+  if (dbUser?.id) {
+    return dbUser.id;
+  }
+  
+  // Fallback to session for backwards compatibility during transition
+  const sessionUserId = (req.session as any)?.userId;
+  if (sessionUserId) {
+    return sessionUserId;
+  }
+  
+  return null;
+}
+
 export interface ClerkAuthRequest extends Request {
   auth?: {
     userId: string | null;

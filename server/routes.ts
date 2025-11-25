@@ -13,7 +13,7 @@ import { sendEmail } from "./email-service";
 import { googleSheetsService } from "./google-sheets-service";
 import { setupAppsheetRoutes } from "./appsheet-routes-fixed";
 import { registerUser, loginUser, requireAuth as legacyRequireAuth, getUserFromSession } from "./password-auth";
-import { createClerkMiddleware, requireAuth, getUserFromClerk, linkClerkUserToAccount } from "./clerk-auth";
+import { createClerkMiddleware, requireAuth, getUserFromClerk, linkClerkUserToAccount, getUserIdFromRequest } from "./clerk-auth";
 // Using the openai instance directly instead of a service object
 
 // Helper function to add insurance changes to patient notes
@@ -536,7 +536,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Account Management Routes
   app.get('/api/auth/profile', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -566,7 +566,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.put('/api/auth/profile', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -605,7 +605,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post('/api/auth/change-password', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -642,7 +642,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.delete('/api/auth/delete-account', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -689,7 +689,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Organization Management Routes
   app.get('/api/organization', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -713,7 +713,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.put('/api/organization', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -743,7 +743,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post('/api/organization/create', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -787,7 +787,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get('/api/organization/members', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -807,7 +807,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post('/api/organization/invite', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -929,7 +929,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.delete('/api/organization/members/:userId', async (req, res) => {
-    const sessionUserId = (req.session as any).userId;
+    const sessionUserId = getUserIdFromRequest(req);
     if (!sessionUserId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -973,7 +973,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Provider Routes (Owner-only)
   app.get('/api/providers', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -995,7 +995,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post('/api/providers', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -1033,7 +1033,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.put('/api/providers/:id', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -1067,7 +1067,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.delete('/api/providers/:id', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -1100,7 +1100,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Practice Location Routes (Owner-only)
   app.get('/api/practice-locations', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -1122,7 +1122,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post('/api/practice-locations', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -1163,7 +1163,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.put('/api/practice-locations/:id', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -1201,7 +1201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.delete('/api/practice-locations/:id', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -2060,7 +2060,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Patient creation from pasted text
   app.post('/api/patients/create-from-text', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ message: 'Authentication required' });
     }
@@ -2220,7 +2220,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Patient creation from uploaded forms (LEQVIO PDFs, screenshots, etc.)
   app.post("/api/patients/create-from-upload", upload.single('photo'), async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ message: 'Authentication required' });
     }
@@ -2662,7 +2662,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Create a new patient
   app.post('/api/patients', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ message: 'Authentication required' });
     }
@@ -2812,7 +2812,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Get user's patients
   app.get('/api/patients', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ message: 'Authentication required' });
     }
@@ -3093,7 +3093,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get specific patient
   app.get('/api/patients/:id', async (req, res) => {
     try {
-      const userId = (req.session as any).userId;
+      const userId = getUserIdFromRequest(req);
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -3369,7 +3369,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get patient documents
   app.get('/api/patients/:id/documents', async (req, res) => {
     try {
-      const userId = (req.session as any).userId;
+      const userId = getUserIdFromRequest(req);
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -3397,7 +3397,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get automation logs for a specific patient
   app.get('/api/patients/:id/automation-logs', async (req, res) => {
     try {
-      const userId = (req.session as any).userId;
+      const userId = getUserIdFromRequest(req);
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -3425,7 +3425,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Appointment routes
   app.get('/api/patients/:id/appointments', async (req, res) => {
     try {
-      const userId = (req.session as any).userId;
+      const userId = getUserIdFromRequest(req);
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -3662,7 +3662,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Download original patient document
   app.get('/api/patients/:id/documents/:documentId/download', async (req, res) => {
     try {
-      const userId = (req.session as any).userId;
+      const userId = getUserIdFromRequest(req);
       if (!userId) {
         return res.status(401).json({ error: 'Authentication required' });
       }
@@ -4932,7 +4932,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Multi-organization API endpoints
   app.get('/api/user/organizations', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
@@ -4952,7 +4952,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post('/api/user/switch-organization', async (req, res) => {
-    const userId = (req.session as any).userId;
+    const userId = getUserIdFromRequest(req);
     if (!userId) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
