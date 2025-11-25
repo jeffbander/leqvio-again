@@ -16,7 +16,8 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name"),
-  password: text("password").notNull(), // Hashed password for authentication
+  password: text("password"), // Hashed password for authentication (nullable for Clerk users)
+  clerkUserId: text("clerk_user_id").unique(), // Clerk user ID for linked accounts
   currentOrganizationId: integer("current_organization_id").references(() => organizations.id), // Currently selected organization
   tempPassword: text("temp_password"), // Store temporary password for display (only for newly invited users)
   createdAt: timestamp("created_at").defaultNow().notNull(),
