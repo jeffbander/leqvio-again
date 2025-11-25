@@ -13,7 +13,7 @@ import ESignatureForm from "@/pages/e-signature-form";
 import TestUploadPatient from "@/pages/test-upload-patient";
 import OrganizationManagement from "@/pages/OrganizationManagement";
 import AccountManagement from "@/pages/AccountManagement";
-import Login from "@/pages/Login";
+import Login from "@/pages/login";
 import Register from "@/pages/Register";
 
 function AuthenticatedRouter() {
