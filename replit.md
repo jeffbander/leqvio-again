@@ -1,7 +1,7 @@
 # Providerloop Chains
 
 ## Overview
-Providerloop Chains is a comprehensive patient management system designed to streamline patient data collection, insurance verification, and clinical documentation. It integrates medical form processing, features a complete e-signature workflow for LEQVIO forms, automates PDF generation, and provides seamless integration with clinical systems. The system leverages intelligent automation and OCR extraction capabilities to enhance efficiency in patient management.
+Providerloop Chains is a patient management system designed to streamline patient data collection, insurance verification, and clinical documentation. It integrates medical form processing, e-signature workflows for LEQVIO forms, automated PDF generation, and seamless integration with clinical systems. The system leverages intelligent automation and OCR extraction to enhance efficiency in patient management, with a business vision to provide a comprehensive cardiovascular care platform.
 
 ## User Preferences
 - Prefers simple, everyday language
@@ -16,7 +16,7 @@ Providerloop Chains is a comprehensive patient management system designed to str
 - Fixed notes saving issue by ensuring notes field is included in update mutations
 - Automatic authorization status update: when appointment dates fall outside auth start/end date range, authStatus automatically changes to "APT SCHEDULED W/O AUTH"
 - Authorization expiration management: when auth end date is within one week or has passed, status automatically changes to "Needs Renewal" (removed "Expired" status entirely)
-- Automatic schedule status for authorized patients: when a patient has valid authorization (auth number provided), schedule status automatically changes to "Needs Scheduling"
+- Automatic schedule status for authorized patients: when a patient has valid authorization (auth number provided), scheduleStatus automatically changes to "Needs Scheduling"
 - Manual auth status override capability: users can now manually set any auth status and the system will respect that choice, only automatically updating statuses that are in "automatic" states (APT SCHEDULED W/O AUTH, Needs Renewal, Pending Review) - manually set statuses like "Approved" or "Denied" are preserved
 - Smart authorization checking: system only runs automatic auth status checks when auth data fields (dates, numbers) change but authStatus isn't manually specified, preventing override of intentional manual status changes
 - Automatic schedule status updates:
@@ -54,38 +54,41 @@ Providerloop Chains is a comprehensive patient management system designed to str
 - Fixed PDF processing system: Resolved issue where Mistral AI was extracting PDF metadata instead of actual form content. Enhanced prompts now specifically filter out technical PDF information (ReportLab metadata, timestamps, generic placeholders) and focus on visible form data. Added OpenAI fallback extraction when Mistral returns censored placeholder names. System now correctly extracts real patient names from LEQVIO forms instead of generating "NEEDS_REVIEW" placeholders.
 - Fixed LEQVIO field mapping bug: Corrected incorrect field assignments where patient names appeared under enrollment date and dates under copay ID number. Now properly maps subscriber→Patient ID, effective_from→Enrollment Date, subscriber_id→Copay ID Number, coverage_status→Group Number across all extraction methods (Epic screenshots, insurance cards, text extraction).
 - Email sender configuration: Reverted to using response@providerloop.com as sender email address since it's already verified in SendGrid and working properly.
+- Public patient intake forms: Organizations can now create public-facing intake forms accessible via unique URLs (`/intake/{org-slug}`). Forms are identical to the New Patient form but require no authentication. Includes spam protection (honeypot field + rate limiting of 10 submissions/hour/IP). Public submissions create patients with "Pending Auth" status.
+- Organization notification settings: Added slug and notification email fields to organization settings. Slug defines the public intake URL, and notification email specifies where to send alerts when new patients submit via public intake (defaults to all organization owners if not set).
+- Secondary email field: Added secondary/backup email field to patient records for additional contact options.
+- Enhanced PDF generation: LEQVIO enrollment PDFs now include Provider NPI, Tax ID, and full clinic address for complete documentation.
+- Auto-save enrollment PDFs: Generated PDFs from e-signature form are now automatically saved as patient documents (type: "enrollment_form") for easy access.
 
 ## System Architecture
 
 ### Frontend
 - **Technology Stack**: React with TypeScript, Tailwind CSS, TanStack React Query, Wouter.
-- **Access**: Direct access.
-- **Main Routes**: `/patients` (list), `/patient/new` (e-signature form), `/patient/:id` (detail view).
-- **Core Features**: E-Signature Form (LEQVIO enrollment, signature capture), Patient List (searchable, status badges), Patient Details (tabbed interface), Document Upload (Epic screenshots, insurance cards, clinical documents with OCR), PDF Generation (LEQVIO forms), Email Delivery (SendGrid integration).
+- **Main Routes**: `/patients` (list), `/patient/new` (e-signature form), `/patient/:id` (detail view), `/intake/:orgSlug` (public intake form).
+- **Core Features**: E-Signature Form, Patient List, Patient Details, Document Upload (OCR), PDF Generation.
 
 ### Backend
 - **Technology Stack**: Express.js, PostgreSQL with Drizzle ORM, PDFKit.
-- **Database Schema**: `patients` (records, demographics, insurance, status), `patient_documents` (storage, OCR data, linked to patients/chains), `e_signature_forms` (submissions, signature, email tracking), `automation_logs` (AIGENTS chain execution, webhooks).
-- **Key Endpoints**: `POST /api/patients` (create with e-signature), `POST /api/patients/create-from-upload` (create from documents), `GET /api/patients` (list), `PUT /api/patients/:id` (update), `POST /api/patients/:id/documents` (upload/process documents), `POST /api/extract-patient-info` (OCR extraction).
+- **Database Schema**: `patients`, `patient_documents`, `e_signature_forms`, `automation_logs`.
+- **Key Endpoints**: `POST /api/patients`, `POST /api/patients/create-from-upload`, `GET /api/patients`, `PUT /api/patients/:id`, `POST /api/patients/:id/documents`, `POST /api/extract-patient-info`, `GET /api/intake/:orgSlug/info` (public), `POST /api/intake/:orgSlug` (public patient submission).
 
 ### Technical Implementations
-- **Source ID Generation**: Automated from patient demographics (LAST_FIRST__MM_DD_YYYY).
-- **PDF Generation**: PDFKit-based LEQVIO form creation with patient data, signature, and professional layout.
-- **OCR Processing**: Multi-source extraction for Epic screenshots, insurance cards, clinical documents, and LEQVIO forms.
-- **Automation Workflow**: Document upload triggers OCR, extracted data populates fields, AIGENTS "leqvio" chain triggered, webhook responses tracked.
+- **Source ID Generation**: Automated from patient demographics.
+- **PDF Generation**: PDFKit for LEQVIO form creation with data and signatures.
+- **OCR Processing**: Multi-source extraction for various document types.
+- **Automation Workflow**: Document upload triggers OCR, data populates fields, AIGENTS chains are triggered, and webhooks track responses.
 - **Error Handling**: Comprehensive validation and user feedback.
 
 ### UI/UX Decisions
-- Clean and simple interface focused on streamlining workflows.
-- Tabbed interfaces for organizing data.
+- Clean and simple interface, tabbed data organization.
 - Visual feedback for loading and processing states.
-- Redesigned login screen with professional medical branding and modern UI elements.
+- Redesigned login screen with professional medical branding (LEQVIO).
 - Optimized tables and sidebars for better screen utilization.
+- Enhanced document upload layout with responsive grids and drag-and-drop functionality.
 
 ## External Dependencies
 
-- **OpenAI API**: OpenAI Vision (OCR, data extraction), OpenAI Whisper (speech-to-text transcription).
+- **OpenAI API**: OpenAI Vision (OCR, data extraction), OpenAI Whisper (speech-to-text).
 - **AIGENTS System**: Primary automation platform.
 - **PostgreSQL**: Database.
-- **SendGrid**: For PDF delivery with attachments.
-```
+- **SendGrid**: For email delivery with attachments.
