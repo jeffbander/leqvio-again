@@ -17,11 +17,13 @@ import type { Provider, PracticeLocation } from '@shared/schema'
 
 // ICD-10 Diagnosis Codes for LEQVIO
 const PRIMARY_DIAGNOSIS_CODES = [
-  { code: 'E78.0', description: 'Pure hypercholesterolemia (often used for familial hypercholesterolemia)' },
-  { code: 'E78.01', description: 'Familial hypercholesterolemia (very relevant for Leqvio)' },
-  { code: 'E78.2', description: 'Mixed hyperlipidemia' },
-  { code: 'E78.4', description: 'Other hyperlipidemia' },
-  { code: 'E78.5', description: 'Hyperlipidemia, unspecified' }
+  { code: 'E78.00', description: 'Hypercholesterolemia - Pure hypercholesterolemia, unspecified' },
+  { code: 'E78.2', description: 'Hypercholesterolemia - Mixed hyperlipidemia' },
+  { code: 'E78.49', description: 'Hypercholesterolemia - Other hyperlipidemia' },
+  { code: 'E78.5', description: 'Hypercholesterolemia - Hyperlipidemia, unspecified' },
+  { code: 'E78.011', description: 'Familial hypercholesterolemia - Heterozygous' },
+  { code: 'E78.019', description: 'Familial hypercholesterolemia - Unspecified' },
+  { code: 'I25.10', description: 'ASCVD/CAD - Atherosclerotic heart disease of native coronary artery' }
 ]
 
 const SECONDARY_DIAGNOSIS_CODES = [
