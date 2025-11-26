@@ -704,7 +704,7 @@ export default function PublicIntakeForm() {
           <Card>
             <CardHeader>
               <CardTitle>Patient Information</CardTitle>
-              <CardDescription>Please provide your personal information</CardDescription>
+              <CardDescription>Basic patient demographics</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -716,8 +716,12 @@ export default function PublicIntakeForm() {
                     value={formData.firstName}
                     onChange={handleInputChange}
                     required
+                    className={!formData.firstName.trim() ? 'border-red-300 focus:border-red-500' : ''}
                     data-testid="input-firstName"
                   />
+                  {!formData.firstName.trim() && (
+                    <p className="text-sm text-red-600 mt-1">First name is required</p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="lastName">Last Name *</Label>
@@ -727,8 +731,12 @@ export default function PublicIntakeForm() {
                     value={formData.lastName}
                     onChange={handleInputChange}
                     required
+                    className={!formData.lastName.trim() ? 'border-red-300 focus:border-red-500' : ''}
                     data-testid="input-lastName"
                   />
+                  {!formData.lastName.trim() && (
+                    <p className="text-sm text-red-600 mt-1">Last name is required</p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="dateOfBirth">Date of Birth *</Label>
@@ -739,8 +747,12 @@ export default function PublicIntakeForm() {
                     value={formData.dateOfBirth}
                     onChange={handleInputChange}
                     required
+                    className={!formData.dateOfBirth.trim() ? 'border-red-300 focus:border-red-500' : ''}
                     data-testid="input-dateOfBirth"
                   />
+                  {!formData.dateOfBirth.trim() && (
+                    <p className="text-sm text-red-600 mt-1">Date of birth is required</p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="phone">Home Phone</Label>
@@ -762,11 +774,15 @@ export default function PublicIntakeForm() {
                     value={formData.cellPhone}
                     onChange={handleInputChange}
                     required
+                    className={!formData.cellPhone.trim() ? 'border-red-300 focus:border-red-500' : ''}
                     data-testid="input-cellPhone"
                   />
+                  {!formData.cellPhone.trim() && (
+                    <p className="text-sm text-red-600 mt-1">Cell phone is required</p>
+                  )}
                 </div>
                 <div>
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email">Email (Optional)</Label>
                   <Input
                     id="email"
                     name="email"
@@ -777,17 +793,44 @@ export default function PublicIntakeForm() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="secondaryEmail">Secondary Email</Label>
+                  <Label htmlFor="secondaryEmail">Backup Email (Optional)</Label>
                   <Input
                     id="secondaryEmail"
                     name="secondaryEmail"
                     type="email"
                     value={formData.secondaryEmail}
                     onChange={handleInputChange}
+                    placeholder="Alternative email address"
                     data-testid="input-secondaryEmail"
                   />
                 </div>
-                <div className="md:col-span-2">
+                <div>
+                  <Label htmlFor="mrn">MRN (Medical Record Number)</Label>
+                  <Input
+                    id="mrn"
+                    name="mrn"
+                    value={formData.mrn}
+                    onChange={handleInputChange}
+                    placeholder="Optional"
+                    data-testid="input-mrn"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="campus">Hospital Campus</Label>
+                  <select
+                    id="campus"
+                    name="campus"
+                    value={formData.campus}
+                    onChange={(e) => setFormData(prev => ({ ...prev, campus: e.target.value }))}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    data-testid="select-campus"
+                  >
+                    <option value="Mount Sinai West">Mount Sinai West</option>
+                    <option value="Mount Sinai East">Mount Sinai East</option>
+                    <option value="Mount Sinai Morningside">Mount Sinai Morningside</option>
+                  </select>
+                </div>
+                <div>
                   <Label htmlFor="address">Address</Label>
                   <Input
                     id="address"
@@ -936,85 +979,117 @@ export default function PublicIntakeForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Additional Programs</CardTitle>
-              <CardDescription>Opt into available support programs</CardDescription>
+              <CardTitle>Patient Consent & E-Signature</CardTitle>
+              <CardDescription>Please read and sign below</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start space-x-2">
-                <Checkbox
-                  id="copayProgram"
-                  checked={formData.copayProgram}
-                  onCheckedChange={(checked) => setFormData(prev => ({ ...prev, copayProgram: checked as boolean }))}
-                  data-testid="checkbox-copayProgram"
-                />
-                <label htmlFor="copayProgram" className="text-sm leading-tight">
-                  I would like to enroll in the LEQVIO Copay Program
-                </label>
+            <CardContent className="space-y-6">
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <p className="text-sm leading-relaxed">
+                  Your doctor has initiated enrollment into Novartis Pharmaceuticals Patient Support Services for your newly prescribed medication. In order to provide services on your behalf such as confirming your coverage for the medication and assessing any financial assistance you may be eligible for; we will need you to complete the below authorization. This allows us to utilize your health information (called "Protected Health Information" or "PHI") and share it with your health plan and/or pharmacy that will receive your doctor's prescription. This authorization will allow your healthcare providers, health plans and health insurers that maintain PHI about you to disclose your PHI to Novartis Pharmaceuticals Corporation so that the Service Center may provide services to you or on your behalf.
+                </p>
               </div>
-              <div className="flex items-start space-x-2">
-                <Checkbox
-                  id="ongoingSupport"
-                  checked={formData.ongoingSupport}
-                  onCheckedChange={(checked) => setFormData(prev => ({ ...prev, ongoingSupport: checked as boolean }))}
-                  data-testid="checkbox-ongoingSupport"
-                />
-                <label htmlFor="ongoingSupport" className="text-sm leading-tight">
-                  I would like to receive ongoing support and information about LEQVIO
-                </label>
+              
+              {/* Patient Signature */}
+              <div className="space-y-3">
+                <h4 className="font-medium text-gray-900">Patient Signature</h4>
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                  <canvas
+                    ref={canvasRef}
+                    width={600}
+                    height={150}
+                    className="border border-gray-400 w-full cursor-crosshair touch-none"
+                    onMouseDown={startDrawing}
+                    onMouseMove={draw}
+                    onMouseUp={stopDrawing}
+                    onMouseLeave={stopDrawing}
+                    onTouchStart={startDrawing}
+                    onTouchMove={draw}
+                    onTouchEnd={stopDrawing}
+                    style={{ touchAction: 'none' }}
+                    data-testid="canvas-signature"
+                  />
+                  <div className="mt-2 flex justify-between">
+                    <p className="text-sm text-gray-500">Patient signature required</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={clearSignature}
+                      data-testid="button-clear-signature"
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                  {!hasSignature && (
+                    <p className="text-sm text-red-600 mt-1">Patient signature is required</p>
+                  )}
+                </div>
               </div>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Send PDF To</CardTitle>
-              <CardDescription>Enter the email address to receive the enrollment PDF</CardDescription>
-            </CardHeader>
-            <CardContent>
               <div>
-                <Label htmlFor="recipientEmail">Email Address *</Label>
+                <Label htmlFor="recipientEmail">Send PDF to Email *</Label>
                 <Input
                   id="recipientEmail"
                   name="recipientEmail"
                   type="email"
                   value={formData.recipientEmail}
                   onChange={handleInputChange}
-                  placeholder="Enter email to receive the PDF"
+                  placeholder="recipient@example.com"
                   required
+                  className={!formData.recipientEmail.trim() ? 'border-red-300 focus:border-red-500' : ''}
                   data-testid="input-recipientEmail"
                 />
+                {!formData.recipientEmail.trim() && (
+                  <p className="text-sm text-red-600 mt-1">Email address is required</p>
+                )}
+                <p className="text-sm text-gray-500 mt-1">
+                  The signed form will be sent to this email address
+                </p>
               </div>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Pen className="h-5 w-5" />
-                Patient Signature *
-              </CardTitle>
-              <CardDescription>Please sign below to authorize your enrollment</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="border rounded-lg p-2 bg-white">
-                <canvas
-                  ref={canvasRef}
-                  width={600}
-                  height={200}
-                  className="border border-gray-300 rounded cursor-crosshair w-full touch-none"
-                  onMouseDown={startDrawing}
-                  onMouseMove={draw}
-                  onMouseUp={stopDrawing}
-                  onMouseLeave={stopDrawing}
-                  onTouchStart={startDrawing}
-                  onTouchMove={draw}
-                  onTouchEnd={stopDrawing}
-                  data-testid="canvas-signature"
-                />
+              <div className="space-y-4 mt-6">
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="copayProgram"
+                    checked={formData.copayProgram}
+                    onCheckedChange={(checked) => setFormData(prev => ({ ...prev, copayProgram: checked as boolean }))}
+                    data-testid="checkbox-copayProgram"
+                  />
+                  <div className="grid gap-1.5 leading-none">
+                    <label
+                      htmlFor="copayProgram"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      LEQVIO Co-pay Program
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      I have read and agree to the Co-pay Program Terms & Conditions on page
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="ongoingSupport"
+                    checked={formData.ongoingSupport}
+                    onCheckedChange={(checked) => setFormData(prev => ({ ...prev, ongoingSupport: checked as boolean }))}
+                    data-testid="checkbox-ongoingSupport"
+                  />
+                  <div className="grid gap-1.5 leading-none">
+                    <label
+                      htmlFor="ongoingSupport"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      Ongoing Support from the LEQVIO Care Program
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Enroll in dedicated phone support from the LEQVIO Care Program—an optional program to help
+                      me stay on track with my treatment plan, and receive medication reminders, healthy living tips, and
+                      tools. By checking the box, I agree to receive calls and texts at the phone number provided.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <Button type="button" variant="outline" onClick={clearSignature} data-testid="button-clear-signature">
-                Clear Signature
-              </Button>
             </CardContent>
           </Card>
 
