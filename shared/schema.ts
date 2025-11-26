@@ -21,7 +21,6 @@ export const users = pgTable("users", {
   password: text("password").notNull(), // Hashed password for authentication
   currentOrganizationId: integer("current_organization_id").references(() => organizations.id), // Currently selected organization
   tempPassword: text("temp_password"), // Store temporary password for display (only for newly invited users)
-  clerkUserId: text("clerk_user_id"), // TEMPORARY: Will be removed in next deployment
   createdAt: timestamp("created_at").defaultNow().notNull(),
   lastLoginAt: timestamp("last_login_at"),
 });
