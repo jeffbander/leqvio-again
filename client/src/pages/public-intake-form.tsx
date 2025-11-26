@@ -461,8 +461,8 @@ export default function PublicIntakeForm() {
                     <div className="space-y-4">
                       <div className="text-center">
                         <FileText className="h-8 w-8 mx-auto mb-2 text-purple-600" />
-                        <h3 className="font-medium mb-2">Additional Notes</h3>
-                        <p className="text-sm text-gray-600">Add any additional information for your provider</p>
+                        <h3 className="font-medium mb-2">Clinical Notes and Labs</h3>
+                        <p className="text-sm text-gray-600">Enter clinical notes, lab results, or other medical documentation</p>
                       </div>
                       <Button
                         onClick={() => setShowClinicalNote(true)}
@@ -471,7 +471,7 @@ export default function PublicIntakeForm() {
                         data-testid="button-add-notes"
                       >
                         <FileText className="h-4 w-4 mr-2" />
-                        Add Notes
+                        Add Clinical Notes
                       </Button>
                     </div>
                   </CardContent>
@@ -492,15 +492,15 @@ export default function PublicIntakeForm() {
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <FileText className="h-5 w-5" />
-                  Add Additional Notes
+                  Add Clinical Notes
                 </DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="clinical-notes">Your Notes</Label>
+                  <Label htmlFor="clinical-notes">Clinical Notes</Label>
                   <Textarea
                     id="clinical-notes"
-                    placeholder="Enter any additional information you'd like to share with your healthcare provider..."
+                    placeholder="Enter clinical notes, observations, or treatment details..."
                     value={clinicalNotes}
                     onChange={(e) => setClinicalNotes(e.target.value)}
                     className="min-h-[200px] mt-1"
