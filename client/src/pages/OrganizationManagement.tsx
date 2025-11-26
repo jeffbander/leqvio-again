@@ -696,18 +696,18 @@ export default function OrganizationManagement() {
                 {organization?.slug ? (
                   <div className="flex items-center gap-2">
                     <a 
-                      href={`/intake/${organization.slug}`} 
+                      href={`https://leqvio.site/intake/${organization.slug}`} 
                       target="_blank" 
                       rel="noopener noreferrer"
                       className="text-blue-600 hover:underline"
                     >
-                      {window.location.origin}/intake/{organization.slug}
+                      https://leqvio.site/intake/{organization.slug}
                     </a>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        navigator.clipboard.writeText(`${window.location.origin}/intake/${organization.slug}`);
+                        navigator.clipboard.writeText(`https://leqvio.site/intake/${organization.slug}`);
                         toast({ title: "Copied!", description: "Public intake URL copied to clipboard" });
                       }}
                     >
