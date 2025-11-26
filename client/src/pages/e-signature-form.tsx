@@ -26,17 +26,6 @@ const PRIMARY_DIAGNOSIS_CODES = [
   { code: 'I25.10', description: 'ASCVD/CAD - Atherosclerotic heart disease of native coronary artery' }
 ]
 
-const SECONDARY_DIAGNOSIS_CODES = [
-  { code: 'I20.0-I25.9', description: 'Ischemic heart disease (includes angina, MI history, coronary artery disease)' },
-  { code: 'I63.9', description: 'Cerebral infarction, unspecified (stroke history)' },
-  { code: 'I70.2-I70.9', description: 'Atherosclerosis (e.g., of coronary, carotid, peripheral arteries)' },
-  { code: 'Z95.1', description: 'Presence of aortocoronary bypass graft' },
-  { code: 'Z95.5', description: 'Presence of coronary angioplasty implant and graft' },
-  { code: 'Z86.79', description: 'Personal history of other diseases of the circulatory system (e.g. prior stroke or MI)' },
-  { code: 'T46.6X5A', description: 'Adverse effect of antihyperlipidemic drugs (e.g., statins), initial encounter' },
-  { code: 'Z91.89', description: 'Other specified personal risk factors, not elsewhere classified (can support statin intolerance)' },
-  { code: 'Z79.899', description: 'Other long-term (current) drug therapy (if on ezetimibe or other non-statin therapy)' }
-]
 
 export default function ESignatureForm() {
   const { toast } = useToast()
@@ -1045,33 +1034,6 @@ export default function ESignatureForm() {
                     </div>
                   </div>
                   
-                  <div>
-                    <h4 className="font-medium text-sm mb-2">Secondary Diagnosis Codes (for Cardiovascular Risk)</h4>
-                    <div className="space-y-2">
-                      {SECONDARY_DIAGNOSIS_CODES.map((diagnosis) => (
-                        <div key={diagnosis.code} className="flex items-start space-x-2">
-                          <Checkbox
-                            id={diagnosis.code}
-                            checked={formData.diagnosis.includes(diagnosis.code)}
-                            onCheckedChange={(checked) => 
-                              handleDiagnosisChange(diagnosis.code, checked as boolean)
-                            }
-                          />
-                          <div className="grid gap-1.5 leading-none">
-                            <label
-                              htmlFor={diagnosis.code}
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                              {diagnosis.code}
-                            </label>
-                            <p className="text-xs text-muted-foreground">
-                              {diagnosis.description}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
                 </div>
                 
                 {formData.diagnosis.length === 0 && (

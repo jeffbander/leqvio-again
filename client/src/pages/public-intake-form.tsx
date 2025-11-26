@@ -24,17 +24,6 @@ const PRIMARY_DIAGNOSIS_CODES = [
   { code: 'I25.10', description: 'ASCVD/CAD - Atherosclerotic heart disease of native coronary artery' }
 ]
 
-const SECONDARY_DIAGNOSIS_CODES = [
-  { code: 'I20.0-I25.9', description: 'Ischemic heart disease (includes angina, MI history, coronary artery disease)' },
-  { code: 'I63.9', description: 'Cerebral infarction, unspecified (stroke history)' },
-  { code: 'I70.2-I70.9', description: 'Atherosclerosis (e.g., of coronary, carotid, peripheral arteries)' },
-  { code: 'Z95.1', description: 'Presence of aortocoronary bypass graft' },
-  { code: 'Z95.5', description: 'Presence of coronary angioplasty implant and graft' },
-  { code: 'Z86.79', description: 'Personal history of other diseases of the circulatory system (e.g. prior stroke or MI)' },
-  { code: 'T46.6X5A', description: 'Adverse effect of antihyperlipidemic drugs (e.g., statins), initial encounter' },
-  { code: 'Z91.89', description: 'Other specified personal risk factors, not elsewhere classified (can support statin intolerance)' },
-  { code: 'Z79.899', description: 'Other long-term (current) drug therapy (if on ezetimibe or other non-statin therapy)' }
-]
 
 export default function PublicIntakeForm() {
   const { toast } = useToast()
@@ -937,24 +926,6 @@ export default function PublicIntakeForm() {
                   {otherDiagnosis.trim() && formData.diagnosis.includes(otherDiagnosis.trim()) && (
                     <p className="text-xs text-green-600 ml-12">Added to diagnosis list</p>
                   )}
-                </div>
-              </div>
-              <div>
-                <Label className="text-base font-semibold">Secondary Diagnosis (Optional)</Label>
-                <div className="mt-2 space-y-2">
-                  {SECONDARY_DIAGNOSIS_CODES.map((item) => (
-                    <div key={item.code} className="flex items-start space-x-2">
-                      <Checkbox
-                        id={`secondary-${item.code}`}
-                        checked={formData.diagnosis.includes(item.code)}
-                        onCheckedChange={(checked) => handleDiagnosisChange(item.code, checked as boolean)}
-                        data-testid={`checkbox-diagnosis-${item.code}`}
-                      />
-                      <label htmlFor={`secondary-${item.code}`} className="text-sm leading-tight">
-                        <span className="font-medium">{item.code}</span> - {item.description}
-                      </label>
-                    </div>
-                  ))}
                 </div>
               </div>
             </CardContent>
