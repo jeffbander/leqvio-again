@@ -455,57 +455,8 @@ export default function PublicIntakeForm() {
                 </p>
               </div>
               
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Card>
-                  <CardContent className="p-4">
-                    <div className="space-y-4">
-                      <div className="text-center">
-                        <Clipboard className="h-8 w-8 mx-auto mb-2 text-indigo-600" />
-                        <h3 className="font-medium mb-2">Insurance Copy and Paste</h3>
-                        <p className="text-sm text-gray-600">Paste insurance information from your records</p>
-                      </div>
-                      <Button
-                        onClick={() => setShowTextExtractor(true)}
-                        variant="outline"
-                        className="w-full"
-                        data-testid="button-text-extractor"
-                      >
-                        <Clipboard className="h-4 w-4 mr-2" />
-                        Open Text Extractor
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardContent className="p-4">
-                    <div className="space-y-4">
-                      <div className="text-center">
-                        <Camera className="h-8 w-8 mx-auto mb-2 text-green-600" />
-                        <h3 className="font-medium mb-2">Insurance Card Photo</h3>
-                        <p className="text-sm text-gray-600">Upload a photo of your insurance card</p>
-                      </div>
-                      {uploadDocumentMutation.isPending ? (
-                        <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                          <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-gray-400" />
-                          <p className="text-sm text-gray-600">Uploading...</p>
-                        </div>
-                      ) : (
-                        <DragDropFileUpload
-                          onFileSelect={(file) => {
-                            uploadDocumentMutation.mutate({ file, documentType: 'insurance_card' });
-                          }}
-                          accept="image/*"
-                          maxSizeMB={10}
-                          placeholder="Drag and drop image"
-                          className="[&>div:last-child]:p-2"
-                        />
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
+              <div className="flex justify-center">
+                <Card className="max-w-sm">
                   <CardContent className="p-4">
                     <div className="space-y-4">
                       <div className="text-center">
@@ -534,83 +485,6 @@ export default function PublicIntakeForm() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Text Extractor Dialog */}
-          <Dialog open={showTextExtractor} onOpenChange={setShowTextExtractor}>
-            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <FileText className="h-5 w-5" />
-                  Insurance Text Extractor
-                </DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="epic-text">Insurance Information</Label>
-                  <Textarea
-                    id="epic-text"
-                    placeholder="Paste your insurance information here (Coverage, Member ID, Group Number, etc.)"
-                    value={epicText}
-                    onChange={(e) => setEpicText(e.target.value)}
-                    className="min-h-[120px] mt-1"
-                    disabled={extractTextMutation.isPending}
-                    data-testid="textarea-insurance-text"
-                  />
-                </div>
-
-                <div className="flex gap-2">
-                  <Button 
-                    onClick={handlePasteFromClipboard}
-                    variant="outline"
-                    disabled={extractTextMutation.isPending}
-                    className="flex items-center gap-2"
-                  >
-                    <Clipboard className="h-4 w-4" />
-                    Paste from Clipboard
-                  </Button>
-                  <Button 
-                    onClick={() => {
-                      if (epicText.trim()) {
-                        extractTextMutation.mutate(epicText)
-                      }
-                    }}
-                    disabled={!epicText.trim() || extractTextMutation.isPending}
-                    data-testid="button-extract"
-                  >
-                    {extractTextMutation.isPending ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Extracting...
-                      </>
-                    ) : (
-                      'Extract Information'
-                    )}
-                  </Button>
-                </div>
-
-                {extractedData && (
-                  <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-                    <h4 className="font-medium text-green-800 mb-2">Extracted Insurance Data:</h4>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p><span className="font-medium">Primary Insurance:</span> {extractedData.primaryInsurance || 'Not found'}</p>
-                        <p><span className="font-medium">Member ID:</span> {extractedData.primaryMemberId || 'Not found'}</p>
-                        <p><span className="font-medium">Group Number:</span> {extractedData.primaryGroupNumber || 'Not found'}</p>
-                      </div>
-                      <div>
-                        <p><span className="font-medium">Secondary Insurance:</span> {extractedData.secondaryInsurance || 'Not found'}</p>
-                        <p><span className="font-medium">Secondary Member ID:</span> {extractedData.secondaryMemberId || 'Not found'}</p>
-                        <p><span className="font-medium">Secondary Group:</span> {extractedData.secondaryGroupNumber || 'Not found'}</p>
-                      </div>
-                    </div>
-                    <p className="text-sm text-green-700 mt-2">
-                      ✓ This information has been saved to your record
-                    </p>
-                  </div>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
 
           {/* Clinical Note Dialog */}
           <Dialog open={showClinicalNote} onOpenChange={setShowClinicalNote}>
