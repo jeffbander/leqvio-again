@@ -8,6 +8,8 @@ export const organizations = pgTable("organizations", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
+  slug: text("slug").unique(), // URL-safe identifier for public intake forms
+  notificationEmail: text("notification_email"), // Email for new patient notifications
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -201,6 +203,7 @@ export const patients = pgTable("patients", {
   // Additional fields
   phone: text("phone"),
   email: text("email"),
+  secondaryEmail: text("secondary_email"), // Backup email for patient
   address: text("address"),
   mrn: text("mrn"), // Medical Record Number (optional)
   campus: text("campus").default("Mount Sinai West"), // Hospital campus location

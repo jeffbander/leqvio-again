@@ -1,0 +1,109 @@
+I need to make several updates to my LEQVIO enrollment app. Here's what I need:
+
+---
+
+## 1. EMAIL LOGGING
+
+Create a new `email_logs` table to track all outbound emails:
+- id
+- patient_id (nullable, for emails tied to patients)
+- organization_id
+- recipient_email
+- subject
+- status (enum: queued, sent, delivered, bounced, failed)
+- sendgrid_message_id
+- error_message (nullable)
+- created_at
+
+Update the SendGrid integration to:
+- Log every email send attempt
+- If possible, set up webhook handling for delivery/bounce events from SendGrid to update status
+
+**Dashboard UI:**
+- Add a new section titled "Start Form Email Failed"
+- List patients whose enrollment form email failed to deliver
+- Display as linked patient names (clicking goes to patient record) — same pattern as existing dashboard sections
+- Only show this section if there are failures (hide if count is 0)
+
+---
+
+## 2. STORE COMPLETED FORM AS PATIENT DOCUMENT
+
+After the e-signature form is submitted and PDF is generated:
+- Automatically save a copy of the generated PDF to `patient_documents`
+- Set document_type to "enrollment_form" (add this to the document_type enum if needed)
+- Link it to the patient record
+- This should appear in the patient's Documents tab
+
+---
+
+## 3. PUBLIC PATIENT INTAKE FORM (NO AUTH REQUIRED)
+
+Create a new public route (e.g., `/intake/[org-slug]`) that allows anyone with the link to:
+- Complete the patient start form (demographics, insurance info)
+- Upload documents (insurance cards, clinical notes)
+- Select the ordering provider from that org's provider list
+- Select the practice location from that org's locations
+
+This form should:
+- NOT require authentication
+- NOT expose any existing patient or org data (write-only)
+- Look up the org by slug and validate it exists
+- On submission:
+  - Create patient record with status = "pending"
+  - Store any uploaded documents in patient_documents
+  - Store the completed form as a document (same as #2)
+  - Send email notification to org admin(s)
+
+For admin notification:
+- Add a `notification_email` field to the `organizations` table (nullable)
+- On new patient submission:
+  - If notification_email is set, email that address
+  - Otherwise, email all users with role = "admin" in that org's memberships
+
+Security: Verify that joining an organization is ONLY possible via admin invitation. There should be no way to self-join or request access.
+
+---
+
+## 4. PDF GENERATOR UPDATES
+
+Update the PDF generation to include:
+
+**Medical Information section - add:**
+- Provider NPI
+- Provider Tax ID
+
+**New section - Clinic Information:**
+- Practice Name
+- Full Address (street, city, state, zip)
+
+Update the e-signature form submission to pass:
+- provider_id (so backend can look up NPI and Tax ID)
+- practice_location_id (so backend can look up name and address)
+
+The backend should fetch these details and include them in the PDF.
+
+---
+
+## 5. ORG SLUG SETUP
+
+Add a `slug` field to the `organizations` table:
+- Must be unique
+- URL-safe (lowercase, hyphens, no spaces)
+- Auto-generate from org name on creation, but allow admin to customize
+- This is used for the public intake URL
+
+---
+
+## SUMMARY OF DATABASE CHANGES
+
+**New tables:**
+- email_logs
+
+**Modified tables:**
+- organizations: add `notification_email` (string, nullable), add `slug` (string, unique)
+- patient_documents: ensure document_type enum includes "enrollment_form"
+
+---
+
+Please implement these changes and let me know if you have questions about any requirements.

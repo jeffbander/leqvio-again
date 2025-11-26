@@ -46,7 +46,8 @@ export interface IStorage {
   // Organization management
   createOrganization(organization: InsertOrganization): Promise<Organization>;
   getOrganization(id: number): Promise<Organization | undefined>;
-  updateOrganization(organizationId: number, updates: { name?: string; description?: string }): Promise<Organization>;
+  updateOrganization(organizationId: number, updates: { name?: string; description?: string; slug?: string; notificationEmail?: string | null }): Promise<Organization>;
+  getOrganizationBySlug(slug: string): Promise<Organization | undefined>;
   getOrganizationMembers(organizationId: number): Promise<User[]>;
   addOrganizationMember(membership: InsertOrganizationMembership): Promise<OrganizationMembership>;
   removeOrganizationMember(userId: number, organizationId: number): Promise<void>;
@@ -150,13 +151,18 @@ export class DatabaseStorage implements IStorage {
     return org;
   }
 
-  async updateOrganization(organizationId: number, updates: { name?: string; description?: string }): Promise<Organization> {
+  async updateOrganization(organizationId: number, updates: { name?: string; description?: string; slug?: string; notificationEmail?: string | null }): Promise<Organization> {
     const [organization] = await db
       .update(organizations)
       .set({ ...updates, updatedAt: new Date() })
       .where(eq(organizations.id, organizationId))
       .returning();
     return organization;
+  }
+
+  async getOrganizationBySlug(slug: string): Promise<Organization | undefined> {
+    const [org] = await db.select().from(organizations).where(eq(organizations.slug, slug));
+    return org;
   }
 
   async getOrganizationMembers(organizationId: number): Promise<User[]> {
