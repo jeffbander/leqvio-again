@@ -788,18 +788,6 @@ export default function ESignatureForm() {
                 />
               </div>
               <div>
-                <Label htmlFor="secondaryEmail">Backup Email (Optional)</Label>
-                <Input
-                  id="secondaryEmail"
-                  name="secondaryEmail"
-                  type="email"
-                  value={formData.secondaryEmail}
-                  onChange={handleInputChange}
-                  placeholder="Alternative email address"
-                  data-testid="input-secondary-email"
-                />
-              </div>
-              <div>
                 <Label htmlFor="mrn">MRN (Medical Record Number)</Label>
                 <Input
                   id="mrn"
@@ -1110,25 +1098,39 @@ export default function ESignatureForm() {
 
 
 
-            <div>
-              <Label htmlFor="recipientEmail">Send PDF to Email *</Label>
-              <Input
-                id="recipientEmail"
-                name="recipientEmail"
-                type="email"
-                value={formData.recipientEmail}
-                onChange={handleInputChange}
-                placeholder="recipient@example.com"
-                required
-                className={!formData.recipientEmail.trim() ? 'border-red-300 focus:border-red-500' : ''}
-              />
-              {!formData.recipientEmail.trim() && (
-                <p className="text-sm text-red-600 mt-1">Email address is required</p>
-              )}
-              <p className="text-sm text-gray-500 mt-1">
-                The signed form will be sent to this email address
-              </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="recipientEmail">Send PDF to Email *</Label>
+                <Input
+                  id="recipientEmail"
+                  name="recipientEmail"
+                  type="email"
+                  value={formData.recipientEmail}
+                  onChange={handleInputChange}
+                  placeholder="recipient@example.com"
+                  required
+                  className={!formData.recipientEmail.trim() ? 'border-red-300 focus:border-red-500' : ''}
+                />
+                {!formData.recipientEmail.trim() && (
+                  <p className="text-sm text-red-600 mt-1">Email address is required</p>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="secondaryEmail">Backup Email (Optional)</Label>
+                <Input
+                  id="secondaryEmail"
+                  name="secondaryEmail"
+                  type="email"
+                  value={formData.secondaryEmail}
+                  onChange={handleInputChange}
+                  placeholder="backup@example.com"
+                  data-testid="input-secondary-email"
+                />
+              </div>
             </div>
+            <p className="text-sm text-gray-500">
+              The signed form will be sent to both email addresses if a backup is provided
+            </p>
 
             <div className="space-y-4 mt-6">
               <div className="flex items-start space-x-2">
