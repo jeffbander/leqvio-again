@@ -48,6 +48,7 @@ export interface IStorage {
   getOrganization(id: number): Promise<Organization | undefined>;
   updateOrganization(organizationId: number, updates: { name?: string; description?: string; slug?: string; notificationEmail?: string | null }): Promise<Organization>;
   getOrganizationBySlug(slug: string): Promise<Organization | undefined>;
+  getOrganizationOwners(organizationId: number): Promise<User[]>;
   getOrganizationMembers(organizationId: number): Promise<User[]>;
   addOrganizationMember(membership: InsertOrganizationMembership): Promise<OrganizationMembership>;
   removeOrganizationMember(userId: number, organizationId: number): Promise<void>;
@@ -163,6 +164,22 @@ export class DatabaseStorage implements IStorage {
   async getOrganizationBySlug(slug: string): Promise<Organization | undefined> {
     const [org] = await db.select().from(organizations).where(eq(organizations.slug, slug));
     return org;
+  }
+
+  async getOrganizationOwners(organizationId: number): Promise<User[]> {
+    const memberships = await db
+      .select({
+        user: users,
+      })
+      .from(organizationMemberships)
+      .leftJoin(users, eq(organizationMemberships.userId, users.id))
+      .where(and(
+        eq(organizationMemberships.organizationId, organizationId),
+        eq(organizationMemberships.role, 'owner'),
+        eq(organizationMemberships.isActive, true)
+      ));
+
+    return memberships.map(m => m.user!).filter(Boolean);
   }
 
   async getOrganizationMembers(organizationId: number): Promise<User[]> {

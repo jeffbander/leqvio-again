@@ -26,6 +26,8 @@ interface Organization {
   id: number;
   name: string;
   description?: string;
+  slug?: string;
+  notificationEmail?: string;
   createdAt: string;
 }
 
@@ -58,6 +60,8 @@ export default function OrganizationManagement() {
   const [editingOrg, setEditingOrg] = useState(false);
   const [orgName, setOrgName] = useState("");
   const [orgDescription, setOrgDescription] = useState("");
+  const [orgSlug, setOrgSlug] = useState("");
+  const [orgNotificationEmail, setOrgNotificationEmail] = useState("");
   const [lastInviteResult, setLastInviteResult] = useState<{
     tempPassword?: string;
     user: OrganizationMember;
@@ -119,6 +123,8 @@ export default function OrganizationManagement() {
     if (organization) {
       setOrgName(organization.name || "");
       setOrgDescription(organization.description || "");
+      setOrgSlug(organization.slug || "");
+      setOrgNotificationEmail(organization.notificationEmail || "");
     }
   }, [organization]);
 
@@ -167,7 +173,7 @@ export default function OrganizationManagement() {
 
   // Update organization mutation
   const updateOrgMutation = useMutation({
-    mutationFn: async (orgData: { name: string; description: string }) => {
+    mutationFn: async (orgData: { name: string; description: string; slug?: string; notificationEmail?: string | null }) => {
       const response = await fetch("/api/organization", {
         method: "PUT",
         headers: {
@@ -412,7 +418,12 @@ export default function OrganizationManagement() {
       });
       return;
     }
-    updateOrgMutation.mutate({ name: orgName, description: orgDescription });
+    updateOrgMutation.mutate({ 
+      name: orgName, 
+      description: orgDescription,
+      slug: orgSlug || undefined,
+      notificationEmail: orgNotificationEmail || null
+    });
   };
 
   const handleRemoveUser = (userId: number, userName: string) => {
@@ -630,6 +641,37 @@ export default function OrganizationManagement() {
                   rows={3}
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="orgSlug">Public Intake URL Slug</Label>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-500">/intake/</span>
+                  <Input
+                    id="orgSlug"
+                    value={orgSlug}
+                    onChange={(e) => setOrgSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                    placeholder="your-organization"
+                    className="flex-1"
+                    data-testid="input-org-slug"
+                  />
+                </div>
+                <p className="text-xs text-gray-500">
+                  This creates a public form at: {window.location.origin}/intake/{orgSlug || 'your-organization'}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="orgNotificationEmail">Notification Email (Optional)</Label>
+                <Input
+                  id="orgNotificationEmail"
+                  type="email"
+                  value={orgNotificationEmail}
+                  onChange={(e) => setOrgNotificationEmail(e.target.value)}
+                  placeholder="notifications@yourpractice.com"
+                  data-testid="input-notification-email"
+                />
+                <p className="text-xs text-gray-500">
+                  Receive notifications when patients submit forms via the public intake. If not set, all organization owners will be notified.
+                </p>
+              </div>
               <div className="flex gap-2">
                 <Button type="submit" disabled={updateOrgMutation.isPending}>
                   {updateOrgMutation.isPending ? "Saving..." : "Save Changes"}
@@ -648,6 +690,39 @@ export default function OrganizationManagement() {
               <div>
                 <Label className="text-sm font-medium">Description</Label>
                 <p className="text-gray-600">{organization?.description || "No description provided"}</p>
+              </div>
+              <div>
+                <Label className="text-sm font-medium">Public Intake URL</Label>
+                {organization?.slug ? (
+                  <div className="flex items-center gap-2">
+                    <a 
+                      href={`/intake/${organization.slug}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:underline"
+                    >
+                      {window.location.origin}/intake/{organization.slug}
+                    </a>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard.writeText(`${window.location.origin}/intake/${organization.slug}`);
+                        toast({ title: "Copied!", description: "Public intake URL copied to clipboard" });
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-gray-500 text-sm">Not configured - click Edit to set up</p>
+                )}
+              </div>
+              <div>
+                <Label className="text-sm font-medium">Notification Email</Label>
+                <p className="text-gray-600">
+                  {organization?.notificationEmail || "Not set - all owners will be notified"}
+                </p>
               </div>
               <div>
                 <Label className="text-sm font-medium">Created</Label>

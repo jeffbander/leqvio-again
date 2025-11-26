@@ -2,7 +2,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch, Redirect } from "wouter";
+import { Route, Switch, Redirect, useRoute } from "wouter";
 import { Layout } from "@/components/Sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import Dashboard from "@/pages/dashboard";
@@ -15,6 +15,7 @@ import OrganizationManagement from "@/pages/OrganizationManagement";
 import AccountManagement from "@/pages/AccountManagement";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import PublicIntakeForm from "@/pages/public-intake-form";
 
 function AuthenticatedRouter() {
   return (
@@ -38,6 +39,12 @@ function AuthenticatedRouter() {
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
+  const [isIntakeRoute] = useRoute("/intake/:orgSlug");
+
+  // Public intake form is accessible to everyone (no auth required)
+  if (isIntakeRoute) {
+    return <Route path="/intake/:orgSlug" component={PublicIntakeForm} />;
+  }
 
   if (isLoading) {
     return (

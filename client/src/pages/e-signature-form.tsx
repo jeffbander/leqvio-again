@@ -71,6 +71,7 @@ export default function ESignatureForm() {
     phone: '',
     cellPhone: '',
     email: '',
+    secondaryEmail: '',
     address: '',
     mrn: '', // Medical Record Number
     campus: 'Mount Sinai West', // Default campus
@@ -784,6 +785,18 @@ export default function ESignatureForm() {
                   type="email"
                   value={formData.email}
                   onChange={handleInputChange}
+                />
+              </div>
+              <div>
+                <Label htmlFor="secondaryEmail">Backup Email (Optional)</Label>
+                <Input
+                  id="secondaryEmail"
+                  name="secondaryEmail"
+                  type="email"
+                  value={formData.secondaryEmail}
+                  onChange={handleInputChange}
+                  placeholder="Alternative email address"
+                  data-testid="input-secondary-email"
                 />
               </div>
               <div>

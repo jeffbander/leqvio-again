@@ -11,6 +11,7 @@ interface PatientData {
   phone?: string;
   cellPhone?: string;
   email?: string;
+  secondaryEmail?: string;
   address?: string;
   primaryInsurance?: string;
   primaryPlan?: string;
@@ -21,6 +22,16 @@ interface PatientData {
   signatureDate?: string;
   copayProgram?: boolean;
   ongoingSupport?: boolean;
+  // Provider details
+  providerNPI?: string;
+  providerTaxId?: string;
+  // Practice location details
+  practiceName?: string;
+  practiceStreet?: string;
+  practiceSuite?: string;
+  practiceCity?: string;
+  practiceState?: string;
+  practiceZipCode?: string;
 }
 
 export async function generateLEQVIOPDF(patientData: PatientData): Promise<Buffer> {
@@ -70,8 +81,35 @@ export async function generateLEQVIOPDF(patientData: PatientData): Promise<Buffe
       
       doc.text(`Ordering Physician: ${patientData.orderingMD}`, 50, doc.y);
       doc.moveDown();
+      if (patientData.providerNPI) {
+        doc.text(`NPI: ${patientData.providerNPI}`, 50, doc.y);
+        doc.text(`Tax ID: ${patientData.providerTaxId || 'Not provided'}`, 300, doc.y - 10);
+        doc.moveDown();
+      }
       doc.text(`Primary Diagnosis: ${patientData.diagnosis}`, 50, doc.y);
       doc.moveDown(2);
+
+      // Section 2B: Clinic Information (if provided)
+      if (patientData.practiceName) {
+        doc.fontSize(14).font('Helvetica-Bold').text('CLINIC INFORMATION');
+        doc.moveDown(0.5);
+        doc.fontSize(10).font('Helvetica');
+        
+        doc.text(`Practice Name: ${patientData.practiceName}`, 50, doc.y);
+        doc.moveDown();
+        
+        // Build full address
+        let fullAddress = patientData.practiceStreet || '';
+        if (patientData.practiceSuite) {
+          fullAddress += `, ${patientData.practiceSuite}`;
+        }
+        if (patientData.practiceCity || patientData.practiceState || patientData.practiceZipCode) {
+          fullAddress += `\n${patientData.practiceCity || ''}, ${patientData.practiceState || ''} ${patientData.practiceZipCode || ''}`;
+        }
+        
+        doc.text(`Address: ${fullAddress}`, 50, doc.y);
+        doc.moveDown(2);
+      }
 
       // Section 3: Insurance Information
       if (patientData.primaryInsurance) {

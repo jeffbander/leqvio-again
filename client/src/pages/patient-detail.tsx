@@ -813,6 +813,7 @@ export default function PatientDetail() {
     setEditedData({
       phone: patient.phone || '',
       email: patient.email || '',
+      secondaryEmail: (patient as any).secondaryEmail || '',
       address: patient.address || '',
       orderingMD: patient.orderingMD || '',
       diagnosis: patient.diagnosis || '',
@@ -863,6 +864,7 @@ export default function PatientDetail() {
       diagnosis: editedData.diagnosis,
       phone: editedData.phone,
       email: editedData.email,
+      secondaryEmail: editedData.secondaryEmail,
       address: editedData.address,
       mrn: editedData.mrn,
       campus: editedData.campus,
@@ -1439,6 +1441,20 @@ export default function PatientDetail() {
                         />
                       ) : (
                         <span>{patient.email || 'Not provided'}</span>
+                      )}
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-medium">Backup Email:</span>
+                      {isEditing ? (
+                        <Input
+                          value={editedData.secondaryEmail || ''}
+                          onChange={(e) => setEditedData({...editedData, secondaryEmail: e.target.value})}
+                          className="w-48"
+                          placeholder="Alternative email"
+                          data-testid="input-secondary-email-edit"
+                        />
+                      ) : (
+                        <span>{(patient as any).secondaryEmail || 'Not provided'}</span>
                       )}
                     </div>
                     <div className="flex justify-between">

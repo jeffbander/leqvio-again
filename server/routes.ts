@@ -5,7 +5,9 @@ import session from "express-session";
 import fetch from "node-fetch";
 import bcrypt from "bcryptjs";
 import { storage } from "./storage";
-import { insertAutomationLogSchema, insertCustomChainSchema, userLoginSchema, userRegisterSchema, insertPatientSchema } from "@shared/schema";
+import { db } from "./db";
+import { insertAutomationLogSchema, insertCustomChainSchema, userLoginSchema, userRegisterSchema, insertPatientSchema, organizationMemberships, users } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 import { sendMagicLink, verifyLoginToken } from "./auth";
 import { extractPatientDataFromImage, extractInsuranceCardData, transcribeAudio, extractPatientInfoFromScreenshot, extractPatientInfoFromPDF } from "./openai-service";
 import { generateLEQVIOPDF } from "./pdf-generator";
@@ -14,6 +16,41 @@ import { googleSheetsService } from "./google-sheets-service";
 import { setupAppsheetRoutes } from "./appsheet-routes-fixed";
 import { registerUser, loginUser, requireAuth, getUserFromSession } from "./password-auth";
 // Using the openai instance directly instead of a service object
+
+// Rate limiting store for public intake forms (IP -> { count, resetTime })
+const intakeRateLimitStore: Map<string, { count: number; resetTime: number }> = new Map();
+const INTAKE_RATE_LIMIT = 10; // Max submissions per IP
+const INTAKE_RATE_WINDOW = 60 * 60 * 1000; // 1 hour in milliseconds
+
+// Helper to check rate limit for public intake
+function checkIntakeRateLimit(ip: string): { allowed: boolean; remaining: number } {
+  const now = Date.now();
+  const record = intakeRateLimitStore.get(ip);
+  
+  if (!record || now > record.resetTime) {
+    // Reset or create new record
+    intakeRateLimitStore.set(ip, { count: 1, resetTime: now + INTAKE_RATE_WINDOW });
+    return { allowed: true, remaining: INTAKE_RATE_LIMIT - 1 };
+  }
+  
+  if (record.count >= INTAKE_RATE_LIMIT) {
+    return { allowed: false, remaining: 0 };
+  }
+  
+  record.count++;
+  return { allowed: true, remaining: INTAKE_RATE_LIMIT - record.count };
+}
+
+// Clean up old rate limit entries periodically
+setInterval(() => {
+  const now = Date.now();
+  const entries = Array.from(intakeRateLimitStore.entries());
+  for (const [ip, record] of entries) {
+    if (now > record.resetTime) {
+      intakeRateLimitStore.delete(ip);
+    }
+  }
+}, 60 * 60 * 1000); // Clean up every hour
 
 // Helper function to add insurance changes to patient notes
 async function addInsuranceChangeToNotes(patientId: number, logEntry: string, organizationId: number) {
@@ -721,8 +758,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: 'Insufficient permissions' });
       }
 
-      const { name, description } = req.body;
-      const organization = await storage.updateOrganization(user.currentOrganizationId, { name, description });
+      const { name, description, slug, notificationEmail } = req.body;
+      const organization = await storage.updateOrganization(user.currentOrganizationId, { 
+        name, 
+        description,
+        slug: slug || undefined,
+        notificationEmail: notificationEmail === '' ? null : notificationEmail
+      });
       
       res.json(organization);
     } catch (error) {
@@ -2719,17 +2761,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           console.log(`Attempting to send LEQVIO form email to: ${recipientEmail}`);
           
-          // Generate PDF
+          // Fetch provider details if providerId is set
+          let providerNPI: string | undefined;
+          let providerTaxId: string | undefined;
+          if (newPatient.providerId) {
+            const provider = await storage.getProvider(newPatient.providerId, user.currentOrganizationId!);
+            if (provider) {
+              providerNPI = provider.npi;
+              providerTaxId = provider.taxId;
+            }
+          }
+          
+          // Fetch practice location details if practiceLocationId is set
+          let practiceName: string | undefined;
+          let practiceStreet: string | undefined;
+          let practiceSuite: string | undefined;
+          let practiceCity: string | undefined;
+          let practiceState: string | undefined;
+          let practiceZipCode: string | undefined;
+          if (newPatient.practiceLocationId) {
+            const location = await storage.getPracticeLocation(newPatient.practiceLocationId, user.currentOrganizationId!);
+            if (location) {
+              practiceName = location.practiceName;
+              practiceStreet = location.street;
+              practiceSuite = location.suite || undefined;
+              practiceCity = location.city;
+              practiceState = location.state;
+              practiceZipCode = location.zipCode;
+            }
+          }
+          
+          // Generate PDF with provider and practice location details
           const pdfData = {
             ...patientInfo,
             signatureData: signatureData,
             providerSignatureData: providerSignatureData,
-            signatureDate: new Date().toLocaleDateString()
+            signatureDate: new Date().toLocaleDateString(),
+            providerNPI,
+            providerTaxId,
+            practiceName,
+            practiceStreet,
+            practiceSuite,
+            practiceCity,
+            practiceState,
+            practiceZipCode
           };
           
           console.log('Generating PDF for patient:', newPatient.firstName, newPatient.lastName);
           const pdfBuffer = await generateLEQVIOPDF(pdfData);
           console.log('PDF generated successfully, size:', pdfBuffer.length, 'bytes');
+          
+          // Save PDF as patient document (enrollment_form)
+          try {
+            const pdfBase64 = pdfBuffer.toString('base64');
+            const fileName = `LEQVIO_Enrollment_${newPatient.lastName}_${newPatient.firstName}_${newPatient.id}.pdf`;
+            await storage.createPatientDocument({
+              patientId: newPatient.id,
+              documentType: 'enrollment_form',
+              fileName: fileName,
+              fileContent: pdfBase64,
+              fileSize: pdfBuffer.length,
+              mimeType: 'application/pdf',
+              processingStatus: 'completed'
+            });
+            console.log('Enrollment form PDF saved as patient document');
+          } catch (docError) {
+            console.error('Failed to save PDF as document:', docError);
+            // Continue even if document save fails
+          }
           
           // Use consolidated email service with attachment support
           const emailSuccess = await sendEmail({
@@ -2780,6 +2879,269 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error creating patient:', error);
       res.status(500).json({ error: 'Failed to create patient' });
+    }
+  });
+
+  // ============================================================
+  // PUBLIC INTAKE FORM ENDPOINT (No authentication required)
+  // ============================================================
+  
+  // Get organization info by slug (public, for intake form)
+  app.get('/api/public/intake/:orgSlug', async (req, res) => {
+    try {
+      const { orgSlug } = req.params;
+      
+      const organization = await storage.getOrganizationBySlug(orgSlug);
+      if (!organization) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+      
+      // Get providers and practice locations for the organization (for dropdowns)
+      const providers = await storage.getOrganizationProviders(organization.id);
+      const practiceLocations = await storage.getOrganizationPracticeLocations(organization.id);
+      
+      res.json({
+        organizationName: organization.name,
+        providers: providers.map((p: any) => ({ id: p.id, name: p.name, npi: p.npi, taxId: p.taxId })),
+        practiceLocations: practiceLocations.map((l: any) => ({
+          id: l.id,
+          practiceName: l.practiceName,
+          street: l.street,
+          suite: l.suite,
+          city: l.city,
+          state: l.state,
+          zipCode: l.zipCode
+        }))
+      });
+    } catch (error) {
+      console.error('Error fetching organization for intake:', error);
+      res.status(500).json({ error: 'Failed to fetch organization information' });
+    }
+  });
+  
+  // Submit public intake form
+  app.post('/api/public/intake/:orgSlug', async (req, res) => {
+    try {
+      const { orgSlug } = req.params;
+      const clientIP = req.ip || req.headers['x-forwarded-for']?.toString().split(',')[0] || 'unknown';
+      
+      // Check rate limit
+      const rateCheck = checkIntakeRateLimit(clientIP);
+      if (!rateCheck.allowed) {
+        return res.status(429).json({ 
+          error: 'Too many submissions. Please try again later.',
+          retryAfter: '1 hour'
+        });
+      }
+      
+      // Check honeypot field - should be empty
+      const { honeypot, signatureData, recipientEmail, ...patientData } = req.body;
+      if (honeypot) {
+        console.log('Honeypot triggered from IP:', clientIP);
+        // Silently reject but return success to confuse bots
+        return res.json({ success: true, patientId: 0, message: 'Patient submission received' });
+      }
+      
+      // Validate organization
+      const organization = await storage.getOrganizationBySlug(orgSlug);
+      if (!organization) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+      
+      // Find an admin/owner user to associate the patient with
+      const orgMembers = await storage.getOrganizationMembers(organization.id);
+      const adminMember = orgMembers.find(m => {
+        // Get role from memberships
+        return true; // Use first member as fallback
+      });
+      
+      if (!adminMember) {
+        return res.status(500).json({ error: 'Organization has no members' });
+      }
+      
+      // Prepare patient data with pending status
+      const patientInfo = {
+        ...patientData,
+        status: 'Pending Auth' // Default status for public submissions
+      };
+      
+      // Validate required fields
+      if (!patientInfo.firstName || !patientInfo.lastName || !patientInfo.dateOfBirth || !patientInfo.orderingMD || !patientInfo.diagnosis) {
+        return res.status(400).json({ error: 'Missing required patient information' });
+      }
+      
+      // Create the patient
+      const newPatient = await storage.createPatient(patientInfo, adminMember.id, organization.id);
+      console.log('Public intake: Created patient', newPatient.id, 'for organization', organization.name);
+      
+      // If signature data provided, create e-signature form and generate PDF
+      if (signatureData) {
+        const providerSignatureData = `text:E-signed: ${patientInfo.orderingMD}`;
+        const formRecord = await storage.createESignatureForm({
+          patientId: newPatient.id,
+          formData: patientInfo,
+          signatureData: signatureData,
+          providerSignatureData: providerSignatureData
+        });
+        
+        try {
+          // Fetch provider details if providerId is set
+          let providerNPI: string | undefined;
+          let providerTaxId: string | undefined;
+          if (newPatient.providerId) {
+            const provider = await storage.getProvider(newPatient.providerId, organization.id);
+            if (provider) {
+              providerNPI = provider.npi;
+              providerTaxId = provider.taxId;
+            }
+          }
+          
+          // Fetch practice location details if practiceLocationId is set
+          let practiceName: string | undefined;
+          let practiceStreet: string | undefined;
+          let practiceSuite: string | undefined;
+          let practiceCity: string | undefined;
+          let practiceState: string | undefined;
+          let practiceZipCode: string | undefined;
+          if (newPatient.practiceLocationId) {
+            const location = await storage.getPracticeLocation(newPatient.practiceLocationId, organization.id);
+            if (location) {
+              practiceName = location.practiceName;
+              practiceStreet = location.street;
+              practiceSuite = location.suite || undefined;
+              practiceCity = location.city;
+              practiceState = location.state;
+              practiceZipCode = location.zipCode;
+            }
+          }
+          
+          // Generate PDF
+          const pdfData = {
+            ...patientInfo,
+            signatureData: signatureData,
+            providerSignatureData: providerSignatureData,
+            signatureDate: new Date().toLocaleDateString(),
+            providerNPI,
+            providerTaxId,
+            practiceName,
+            practiceStreet,
+            practiceSuite,
+            practiceCity,
+            practiceState,
+            practiceZipCode
+          };
+          
+          const pdfBuffer = await generateLEQVIOPDF(pdfData);
+          
+          // Save PDF as patient document
+          const pdfBase64 = pdfBuffer.toString('base64');
+          const fileName = `LEQVIO_Enrollment_${newPatient.lastName}_${newPatient.firstName}_${newPatient.id}.pdf`;
+          await storage.createPatientDocument({
+            patientId: newPatient.id,
+            documentType: 'enrollment_form',
+            fileName: fileName,
+            fileContent: pdfBase64,
+            fileSize: pdfBuffer.length,
+            mimeType: 'application/pdf',
+            processingStatus: 'completed'
+          });
+          
+          // Send email to patient if recipient email provided
+          if (recipientEmail) {
+            await sendEmail({
+              to: recipientEmail,
+              from: 'response@providerloop.com',
+              subject: 'LEQVIO Patient Registration Form',
+              text: `Patient registration for ${newPatient.firstName} ${newPatient.lastName} has been completed. Please find the signed enrollment form attached.`,
+              html: `
+                <h2>LEQVIO Patient Registration Confirmation</h2>
+                <p>Patient registration for <strong>${newPatient.firstName} ${newPatient.lastName}</strong> has been completed.</p>
+                <p>The signed enrollment form is attached to this email.</p>
+              `,
+              attachments: [
+                {
+                  content: pdfBase64,
+                  filename: fileName,
+                  type: 'application/pdf',
+                  disposition: 'attachment'
+                }
+              ]
+            });
+            await storage.updateESignatureFormEmailStatus(formRecord.id, recipientEmail);
+          }
+        } catch (pdfError) {
+          console.error('Error generating/sending PDF for public intake:', pdfError);
+          // Continue - patient was still created
+        }
+      }
+      
+      // Send notification to organization owners
+      try {
+        // Get all members with their roles
+        const memberships = await db
+          .select({
+            userId: organizationMemberships.userId,
+            role: organizationMemberships.role,
+            email: users.email,
+            name: users.name
+          })
+          .from(organizationMemberships)
+          .leftJoin(users, eq(organizationMemberships.userId, users.id))
+          .where(and(
+            eq(organizationMemberships.organizationId, organization.id),
+            eq(organizationMemberships.isActive, true)
+          ));
+        
+        const owners = memberships.filter((m: any) => m.role === 'owner');
+        
+        // Determine notification recipients
+        let notificationEmails: string[] = [];
+        
+        if (organization.notificationEmail) {
+          notificationEmails.push(organization.notificationEmail);
+        } else {
+          // Email all owners
+          notificationEmails = owners.map((o: any) => o.email).filter(Boolean) as string[];
+        }
+        
+        if (notificationEmails.length > 0) {
+          const patientName = `${newPatient.firstName} ${newPatient.lastName}`;
+          
+          for (const email of notificationEmails) {
+            await sendEmail({
+              to: email,
+              from: 'response@providerloop.com',
+              subject: `New Patient Submission - ${patientName}`,
+              text: `A new patient has submitted an enrollment form via the public intake.\n\nPatient: ${patientName}\nDate of Birth: ${newPatient.dateOfBirth}\nOrdering MD: ${newPatient.orderingMD}\n\nPlease log in to review the patient details.`,
+              html: `
+                <h2>New Patient Submission</h2>
+                <p>A new patient has submitted an enrollment form via the public intake.</p>
+                <table style="border-collapse: collapse; margin: 20px 0;">
+                  <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Patient Name:</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${patientName}</td></tr>
+                  <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Date of Birth:</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${newPatient.dateOfBirth}</td></tr>
+                  <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Ordering MD:</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${newPatient.orderingMD}</td></tr>
+                  <tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>Diagnosis:</strong></td><td style="padding: 8px; border: 1px solid #ddd;">${newPatient.diagnosis}</td></tr>
+                </table>
+                <p>Please <a href="${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : ''}/patients">log in</a> to review the patient details.</p>
+              `
+            });
+          }
+          console.log('Notification emails sent to:', notificationEmails);
+        }
+      } catch (notifyError) {
+        console.error('Error sending owner notification:', notifyError);
+        // Continue - patient was still created
+      }
+      
+      res.json({ 
+        success: true, 
+        patientId: newPatient.id,
+        message: 'Patient submission received successfully'
+      });
+      
+    } catch (error) {
+      console.error('Error processing public intake:', error);
+      res.status(500).json({ error: 'Failed to process patient submission' });
     }
   });
 
@@ -4995,6 +5357,310 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: error.message });
       }
       res.status(500).json({ error: 'Failed to switch organization' });
+    }
+  });
+
+  // ============================================
+  // PUBLIC INTAKE FORM API ENDPOINTS (No auth required)
+  // ============================================
+  
+  // Rate limiting store for public intake
+  const intakeRateLimits: Map<string, { count: number; resetTime: number }> = new Map();
+  const RATE_LIMIT_MAX = 10;
+  const RATE_LIMIT_WINDOW = 60 * 60 * 1000; // 1 hour
+
+  const checkRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const record = intakeRateLimits.get(ip);
+    
+    if (!record || now > record.resetTime) {
+      intakeRateLimits.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+      return true;
+    }
+    
+    if (record.count >= RATE_LIMIT_MAX) {
+      return false;
+    }
+    
+    record.count++;
+    return true;
+  };
+
+  // Get organization info by slug (public)
+  app.get('/api/intake/:orgSlug/info', async (req, res) => {
+    try {
+      const { orgSlug } = req.params;
+      
+      if (!orgSlug) {
+        return res.status(400).json({ error: 'Organization slug is required' });
+      }
+      
+      // Find organization by slug
+      const organization = await storage.getOrganizationBySlug(orgSlug);
+      
+      if (!organization) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+      
+      // Fetch providers and practice locations for this organization
+      const providers = await storage.getOrganizationProviders(organization.id);
+      const practiceLocations = await storage.getOrganizationPracticeLocations(organization.id);
+      
+      res.json({
+        organization: {
+          id: organization.id,
+          name: organization.name,
+          description: organization.description
+        },
+        providers,
+        practiceLocations
+      });
+    } catch (error) {
+      console.error('Error fetching organization info:', error);
+      res.status(500).json({ error: 'Failed to fetch organization info' });
+    }
+  });
+
+  // Submit public intake form
+  app.post('/api/intake/:orgSlug', async (req, res) => {
+    try {
+      const { orgSlug } = req.params;
+      const clientIp = req.ip || req.headers['x-forwarded-for'] as string || 'unknown';
+      
+      // Rate limiting check
+      if (!checkRateLimit(clientIp)) {
+        return res.status(429).json({ 
+          error: 'Too many submissions. Please try again later.' 
+        });
+      }
+      
+      // Find organization by slug
+      const organization = await storage.getOrganizationBySlug(orgSlug);
+      
+      if (!organization) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+      
+      const { honeypot, ...formData } = req.body;
+      
+      // Honeypot check - silently reject if filled
+      if (honeypot) {
+        console.log('Honeypot triggered - possible spam submission');
+        return res.json({ id: 0, success: true }); // Fake success for bots
+      }
+      
+      // Validate required fields
+      if (!formData.firstName || !formData.lastName || !formData.dateOfBirth) {
+        return res.status(400).json({ error: 'Missing required fields' });
+      }
+      
+      // Get the first organization owner to use as the patient's userId
+      const owners = await storage.getOrganizationOwners(organization.id);
+      if (owners.length === 0) {
+        return res.status(500).json({ error: 'Organization has no owners configured' });
+      }
+      
+      // Create patient with pending status for public submissions
+      const patientData = {
+        ...formData,
+        status: 'Pending Auth', // Public submissions start as pending
+      };
+      
+      const patient = await storage.createPatient(patientData, owners[0].id, organization.id);
+      
+      // Send notification email to organization
+      try {
+        let notificationEmails: string[] = [];
+        
+        if (organization.notificationEmail) {
+          notificationEmails.push(organization.notificationEmail);
+        } else {
+          // Get organization owners
+          const owners = await storage.getOrganizationOwners(organization.id);
+          notificationEmails = owners.map((o: any) => o.email).filter(Boolean) as string[];
+        }
+        
+        if (notificationEmails.length > 0) {
+          const sgMail = await import('@sendgrid/mail');
+          sgMail.default.setApiKey(process.env.SENDGRID_API_KEY || '');
+          
+          for (const email of notificationEmails) {
+            await sgMail.default.send({
+              to: email,
+              from: 'response@providerloop.com',
+              subject: `New Patient Intake: ${patient.firstName} ${patient.lastName}`,
+              html: `
+                <h2>New Patient Intake Submission</h2>
+                <p>A new patient has submitted an intake form via your public intake page.</p>
+                <h3>Patient Information</h3>
+                <ul>
+                  <li><strong>Name:</strong> ${patient.firstName} ${patient.lastName}</li>
+                  <li><strong>DOB:</strong> ${patient.dateOfBirth}</li>
+                  <li><strong>Phone:</strong> ${patient.cellPhone || patient.phone || 'Not provided'}</li>
+                  <li><strong>Email:</strong> ${patient.email || 'Not provided'}</li>
+                </ul>
+                <p>Please log in to review and process this patient's enrollment.</p>
+              `
+            });
+          }
+          console.log('Notification emails sent to:', notificationEmails);
+        }
+      } catch (emailError) {
+        console.error('Failed to send notification email:', emailError);
+        // Don't fail the request if email fails
+      }
+      
+      res.json(patient);
+    } catch (error) {
+      console.error('Error creating patient from public intake:', error);
+      res.status(500).json({ error: 'Failed to submit form' });
+    }
+  });
+
+  // Upload documents for public intake patient
+  app.post('/api/intake/:orgSlug/documents/:patientId', upload.single('document'), async (req, res) => {
+    try {
+      const { orgSlug, patientId } = req.params;
+      
+      // Verify organization
+      const organization = await storage.getOrganizationBySlug(orgSlug);
+      if (!organization) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+      
+      // Verify patient belongs to this organization
+      const patient = await storage.getPatient(parseInt(patientId), organization.id);
+      if (!patient) {
+        return res.status(404).json({ error: 'Patient not found' });
+      }
+      
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+      
+      const { documentType } = req.body;
+      
+      // Store the document
+      const document = await storage.createPatientDocument({
+        patientId: parseInt(patientId),
+        documentType: documentType || 'other',
+        fileName: req.file.originalname,
+        fileData: req.file.buffer.toString('base64'),
+        mimeType: req.file.mimetype,
+        uploadedAt: new Date()
+      });
+      
+      res.json({ 
+        success: true, 
+        documentId: document.id,
+        message: 'Document uploaded successfully'
+      });
+    } catch (error) {
+      console.error('Error uploading document:', error);
+      res.status(500).json({ error: 'Failed to upload document' });
+    }
+  });
+
+  // Extract text for public intake patient
+  app.post('/api/intake/:orgSlug/extract-text/:patientId', async (req, res) => {
+    try {
+      const { orgSlug, patientId } = req.params;
+      const { epicText } = req.body;
+      
+      // Verify organization
+      const organization = await storage.getOrganizationBySlug(orgSlug);
+      if (!organization) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+      
+      // Verify patient belongs to this organization
+      const patient = await storage.getPatient(parseInt(patientId), organization.id);
+      if (!patient) {
+        return res.status(404).json({ error: 'Patient not found' });
+      }
+      
+      if (!epicText) {
+        return res.status(400).json({ error: 'No text provided' });
+      }
+      
+      // Use OpenAI to extract insurance information
+      const OpenAI = await import('openai');
+      const openai = new OpenAI.default({ apiKey: process.env.OPENAI_API_KEY });
+      
+      const response = await openai.chat.completions.create({
+        model: 'gpt-4o',
+        messages: [
+          {
+            role: 'system',
+            content: 'Extract insurance information from the provided text. Return a JSON object with: primaryInsurance, primaryMemberId, primaryGroupNumber, secondaryInsurance, secondaryMemberId, secondaryGroupNumber. Use null for any fields not found.'
+          },
+          { role: 'user', content: epicText }
+        ],
+        response_format: { type: 'json_object' }
+      });
+      
+      const extractedData = JSON.parse(response.choices[0].message.content || '{}');
+      
+      // Update patient with extracted data
+      const updateFields: any = {};
+      if (extractedData.primaryInsurance) updateFields.primaryInsurance = extractedData.primaryInsurance;
+      if (extractedData.primaryMemberId) updateFields.primaryInsuranceNumber = extractedData.primaryMemberId;
+      if (extractedData.primaryGroupNumber) updateFields.primaryGroupId = extractedData.primaryGroupNumber;
+      if (extractedData.secondaryInsurance) updateFields.secondaryInsurance = extractedData.secondaryInsurance;
+      if (extractedData.secondaryMemberId) updateFields.secondaryInsuranceNumber = extractedData.secondaryMemberId;
+      if (extractedData.secondaryGroupNumber) updateFields.secondaryGroupId = extractedData.secondaryGroupNumber;
+      
+      if (Object.keys(updateFields).length > 0) {
+        await storage.updatePatient(parseInt(patientId), updateFields, organization.id);
+      }
+      
+      res.json({ 
+        extractedData,
+        updatedFields: updateFields
+      });
+    } catch (error) {
+      console.error('Error extracting text:', error);
+      res.status(500).json({ error: 'Failed to extract information' });
+    }
+  });
+
+  // Add clinical notes for public intake patient
+  app.post('/api/intake/:orgSlug/clinical-notes/:patientId', async (req, res) => {
+    try {
+      const { orgSlug, patientId } = req.params;
+      const { notes } = req.body;
+      
+      // Verify organization
+      const organization = await storage.getOrganizationBySlug(orgSlug);
+      if (!organization) {
+        return res.status(404).json({ error: 'Organization not found' });
+      }
+      
+      // Verify patient belongs to this organization
+      const patient = await storage.getPatient(parseInt(patientId), organization.id);
+      if (!patient) {
+        return res.status(404).json({ error: 'Patient not found' });
+      }
+      
+      if (!notes) {
+        return res.status(400).json({ error: 'No notes provided' });
+      }
+      
+      // Store as patient document
+      await storage.createPatientDocument({
+        patientId: parseInt(patientId),
+        documentType: 'clinical_note',
+        fileName: `clinical_note_${new Date().toISOString()}.txt`,
+        fileData: Buffer.from(notes).toString('base64'),
+        mimeType: 'text/plain',
+        ocrText: notes,
+        uploadedAt: new Date()
+      });
+      
+      res.json({ success: true, message: 'Clinical notes saved' });
+    } catch (error) {
+      console.error('Error saving clinical notes:', error);
+      res.status(500).json({ error: 'Failed to save clinical notes' });
     }
   });
 
