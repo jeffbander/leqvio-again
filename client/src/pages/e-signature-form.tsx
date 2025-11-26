@@ -47,6 +47,7 @@ export default function ESignatureForm() {
   const [hasSignature, setHasSignature] = useState(false)
   const [submissionState, setSubmissionState] = useState<'form' | 'success' | 'uploading'>('form')
   const [createdPatient, setCreatedPatient] = useState<any>(null)
+  const [otherDiagnosis, setOtherDiagnosis] = useState('')
   
   // Text extractor popup state
   const [showTextExtractor, setShowTextExtractor] = useState(false)
@@ -1009,6 +1010,38 @@ export default function ESignatureForm() {
                           </div>
                         </div>
                       ))}
+                      <div className="flex items-center space-x-2 mt-2">
+                        <Label htmlFor="otherDiagnosis" className="text-sm font-medium whitespace-nowrap">Other:</Label>
+                        <Input
+                          id="otherDiagnosis"
+                          value={otherDiagnosis}
+                          onChange={(e) => setOtherDiagnosis(e.target.value)}
+                          placeholder="Enter ICD-10 code"
+                          className="flex-1 h-8"
+                          onBlur={() => {
+                            if (otherDiagnosis.trim() && !formData.diagnosis.includes(otherDiagnosis.trim())) {
+                              setFormData(prev => ({
+                                ...prev,
+                                diagnosis: [...prev.diagnosis, otherDiagnosis.trim()]
+                              }))
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              if (otherDiagnosis.trim() && !formData.diagnosis.includes(otherDiagnosis.trim())) {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  diagnosis: [...prev.diagnosis, otherDiagnosis.trim()]
+                                }))
+                              }
+                            }
+                          }}
+                        />
+                      </div>
+                      {otherDiagnosis.trim() && formData.diagnosis.includes(otherDiagnosis.trim()) && (
+                        <p className="text-xs text-green-600 ml-12">Added to diagnosis list</p>
+                      )}
                     </div>
                   </div>
                   
