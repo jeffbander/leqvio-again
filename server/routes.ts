@@ -5468,6 +5468,139 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const patient = await storage.createPatient(patientData, owners[0].id, organization.id);
       
+      // Generate and send PDF if signature and recipient email provided
+      const { signatureData, recipientEmail, secondaryEmail } = formData;
+      if (signatureData && recipientEmail) {
+        try {
+          // Auto-generate provider signature from doctor's name
+          const providerSignatureData = `text:E-signed: ${formData.orderingMD}`;
+          
+          // Create e-signature form record
+          const formRecord = await storage.createESignatureForm({
+            patientId: patient.id,
+            formData: formData,
+            signatureData: signatureData,
+            providerSignatureData: providerSignatureData
+          });
+          
+          // Fetch provider details if providerId is set
+          let providerNPI: string | undefined;
+          let providerTaxId: string | undefined;
+          if (patient.providerId) {
+            const provider = await storage.getProvider(patient.providerId, organization.id);
+            if (provider) {
+              providerNPI = provider.npi;
+              providerTaxId = provider.taxId;
+            }
+          }
+          
+          // Fetch practice location details if practiceLocationId is set
+          let practiceName: string | undefined;
+          let practiceStreet: string | undefined;
+          let practiceSuite: string | undefined;
+          let practiceCity: string | undefined;
+          let practiceState: string | undefined;
+          let practiceZipCode: string | undefined;
+          if (patient.practiceLocationId) {
+            const location = await storage.getPracticeLocation(patient.practiceLocationId, organization.id);
+            if (location) {
+              practiceName = location.practiceName;
+              practiceStreet = location.street;
+              practiceSuite = location.suite || undefined;
+              practiceCity = location.city;
+              practiceState = location.state;
+              practiceZipCode = location.zipCode;
+            }
+          }
+          
+          // Generate PDF
+          const pdfData = {
+            ...formData,
+            signatureData: signatureData,
+            providerSignatureData: providerSignatureData,
+            signatureDate: new Date().toLocaleDateString(),
+            providerNPI,
+            providerTaxId,
+            practiceName,
+            practiceStreet,
+            practiceSuite,
+            practiceCity,
+            practiceState,
+            practiceZipCode
+          };
+          
+          console.log('Generating PDF for public intake patient:', patient.firstName, patient.lastName);
+          const pdfBuffer = await generateLEQVIOPDF(pdfData);
+          console.log('PDF generated successfully, size:', pdfBuffer.length, 'bytes');
+          
+          // Save PDF as patient document
+          try {
+            const pdfBase64 = pdfBuffer.toString('base64');
+            const fileName = `LEQVIO_Enrollment_${patient.lastName}_${patient.firstName}_${patient.id}.pdf`;
+            await storage.createPatientDocument({
+              patientId: patient.id,
+              documentType: 'enrollment_form',
+              fileName: fileName,
+              fileContent: pdfBase64,
+              fileSize: pdfBuffer.length,
+              mimeType: 'application/pdf',
+              processingStatus: 'completed'
+            });
+            console.log('Enrollment form PDF saved as patient document');
+          } catch (docError) {
+            console.error('Failed to save PDF as document:', docError);
+          }
+          
+          // Send PDF to recipient email(s)
+          const emailRecipients = [recipientEmail];
+          if (secondaryEmail && secondaryEmail.trim()) {
+            emailRecipients.push(secondaryEmail.trim());
+          }
+          
+          for (const email of emailRecipients) {
+            const emailSuccess = await sendEmail({
+              to: email,
+              from: 'response@providerloop.com',
+              subject: 'LEQVIO Patient Registration Form',
+              text: `Patient registration for ${patient.firstName} ${patient.lastName} has been completed. Please find the signed enrollment form attached.`,
+              html: `
+                <h2>LEQVIO Patient Registration Confirmation</h2>
+                <p>Patient registration for <strong>${patient.firstName} ${patient.lastName}</strong> has been completed.</p>
+                <p><strong>Patient Details:</strong></p>
+                <ul>
+                  <li>Patient ID: ${patient.id}</li>
+                  <li>Date of Birth: ${patient.dateOfBirth}</li>
+                  <li>Ordering MD: ${patient.orderingMD}</li>
+                  <li>Diagnosis: ${patient.diagnosis}</li>
+                </ul>
+                <p>The signed enrollment form is attached to this email.</p>
+              `,
+              attachments: [
+                {
+                  content: pdfBuffer.toString('base64'),
+                  filename: `LEQVIO_Enrollment_${patient.lastName}_${patient.firstName}_${patient.id}.pdf`,
+                  type: 'application/pdf',
+                  disposition: 'attachment'
+                }
+              ]
+            });
+            
+            if (emailSuccess) {
+              console.log('LEQVIO form email sent successfully to:', email);
+            } else {
+              console.error('Failed to send LEQVIO form email to:', email);
+            }
+          }
+          
+          // Update e-signature form email status
+          await storage.updateESignatureFormEmailStatus(formRecord.id, recipientEmail);
+          
+        } catch (pdfError) {
+          console.error('Error generating/sending PDF:', pdfError);
+          // Don't fail the request if PDF fails
+        }
+      }
+      
       // Send notification email to organization
       try {
         let notificationEmails: string[] = [];
@@ -5476,8 +5609,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           notificationEmails.push(organization.notificationEmail);
         } else {
           // Get organization owners
-          const owners = await storage.getOrganizationOwners(organization.id);
-          notificationEmails = owners.map((o: any) => o.email).filter(Boolean) as string[];
+          const orgOwners = await storage.getOrganizationOwners(organization.id);
+          notificationEmails = orgOwners.map((o: any) => o.email).filter(Boolean) as string[];
         }
         
         if (notificationEmails.length > 0) {
@@ -5496,8 +5629,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 <ul>
                   <li><strong>Name:</strong> ${patient.firstName} ${patient.lastName}</li>
                   <li><strong>DOB:</strong> ${patient.dateOfBirth}</li>
-                  <li><strong>Phone:</strong> ${patient.cellPhone || patient.phone || 'Not provided'}</li>
-                  <li><strong>Email:</strong> ${patient.email || 'Not provided'}</li>
+                  <li><strong>Phone:</strong> ${formData.cellPhone || formData.phone || 'Not provided'}</li>
+                  <li><strong>Email:</strong> ${formData.email || 'Not provided'}</li>
                 </ul>
                 <p>Please log in to review and process this patient's enrollment.</p>
               `
@@ -5545,9 +5678,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         patientId: parseInt(patientId),
         documentType: documentType || 'other',
         fileName: req.file.originalname,
-        fileData: req.file.buffer.toString('base64'),
+        fileContent: req.file.buffer.toString('base64'),
         mimeType: req.file.mimetype,
-        uploadedAt: new Date()
+        fileSize: req.file.size
       });
       
       res.json({ 
@@ -5651,10 +5784,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         patientId: parseInt(patientId),
         documentType: 'clinical_note',
         fileName: `clinical_note_${new Date().toISOString()}.txt`,
-        fileData: Buffer.from(notes).toString('base64'),
+        fileContent: Buffer.from(notes).toString('base64'),
         mimeType: 'text/plain',
-        ocrText: notes,
-        uploadedAt: new Date()
+        extractedData: notes,
+        fileSize: Buffer.from(notes).length
       });
       
       res.json({ success: true, message: 'Clinical notes saved' });
