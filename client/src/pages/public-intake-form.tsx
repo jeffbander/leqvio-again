@@ -933,47 +933,6 @@ export default function PublicIntakeForm() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Insurance Information</CardTitle>
-              <CardDescription>Provide your insurance details (optional - can be added later)</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="primaryInsurance">Primary Insurance</Label>
-                  <Input
-                    id="primaryInsurance"
-                    name="primaryInsurance"
-                    value={formData.primaryInsurance}
-                    onChange={handleInputChange}
-                    data-testid="input-primaryInsurance"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="primaryInsuranceNumber">Member ID</Label>
-                  <Input
-                    id="primaryInsuranceNumber"
-                    name="primaryInsuranceNumber"
-                    value={formData.primaryInsuranceNumber}
-                    onChange={handleInputChange}
-                    data-testid="input-primaryInsuranceNumber"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="primaryGroupId">Group Number</Label>
-                  <Input
-                    id="primaryGroupId"
-                    name="primaryGroupId"
-                    value={formData.primaryGroupId}
-                    onChange={handleInputChange}
-                    data-testid="input-primaryGroupId"
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
               <CardTitle>Patient Consent & E-Signature</CardTitle>
               <CardDescription>Please read and sign below</CardDescription>
             </CardHeader>
