@@ -1033,7 +1033,7 @@ export default function PublicIntakeForm() {
                   )}
                 </div>
                 <div>
-                  <Label htmlFor="secondaryEmail">Backup Email (Optional)</Label>
+                  <Label htmlFor="secondaryEmail">Secondary Email (Optional)</Label>
                   <Input
                     id="secondaryEmail"
                     name="secondaryEmail"
@@ -1046,7 +1046,7 @@ export default function PublicIntakeForm() {
                 </div>
               </div>
               <p className="text-sm text-gray-500">
-                The signed form will be sent to both email addresses if a backup is provided
+                The signed form will be sent to both email addresses if a secondary email is provided
               </p>
 
               <div className="space-y-4 mt-6">
