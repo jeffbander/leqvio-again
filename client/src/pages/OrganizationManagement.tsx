@@ -920,12 +920,10 @@ export default function OrganizationManagement() {
                 Providers (Ordering MDs) ({providers.length})
               </CardTitle>
               <CardDescription>
-                {isOwner 
-                  ? "Manage ordering physicians for your organization" 
-                  : "View ordering physicians (owner-only management)"}
+                Manage ordering physicians for your organization
               </CardDescription>
             </div>
-            {isOwner && !showProviderForm && (
+            {!showProviderForm && (
               <Button 
                 onClick={handleAddProvider}
                 data-testid="button-add-provider"
@@ -937,7 +935,7 @@ export default function OrganizationManagement() {
           </div>
         </CardHeader>
         <CardContent>
-          {showProviderForm && isOwner && (
+          {showProviderForm && (
             <form onSubmit={handleSubmitProvider} className="mb-6 p-4 border rounded-lg bg-gray-50">
               <h3 className="font-semibold mb-4">
                 {editingProvider ? "Edit Provider" : "Add New Provider"}
@@ -1005,9 +1003,7 @@ export default function OrganizationManagement() {
             <div className="text-center py-4">Loading providers...</div>
           ) : providers.length === 0 ? (
             <div className="text-center py-8 text-gray-500">
-              {isOwner 
-                ? "No providers found. Add your first provider to get started!"
-                : "No providers have been added yet."}
+              No providers found. Add your first provider to get started!
             </div>
           ) : (
             <div className="space-y-4">
@@ -1030,29 +1026,27 @@ export default function OrganizationManagement() {
                         </p>
                       </div>
                     </div>
-                    {isOwner && (
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          data-testid={`button-edit-provider-${provider.id}`}
-                          onClick={() => handleEditProvider(provider)}
-                        >
-                          <Edit2 className="h-4 w-4 mr-1" />
-                          Edit
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          data-testid={`button-delete-provider-${provider.id}`}
-                          onClick={() => handleDeleteProvider(provider)}
-                          disabled={deleteProviderMutation.isPending}
-                        >
-                          <Trash2 className="h-4 w-4 mr-1" />
-                          Delete
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`button-edit-provider-${provider.id}`}
+                        onClick={() => handleEditProvider(provider)}
+                      >
+                        <Edit2 className="h-4 w-4 mr-1" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`button-delete-provider-${provider.id}`}
+                        onClick={() => handleDeleteProvider(provider)}
+                        disabled={deleteProviderMutation.isPending}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Delete
+                      </Button>
+                    </div>
                   </div>
                   {index < providers.length - 1 && <Separator />}
                 </div>
@@ -1072,12 +1066,10 @@ export default function OrganizationManagement() {
                 Practice Locations ({practiceLocations.length})
               </CardTitle>
               <CardDescription>
-                {isOwner 
-                  ? "Manage practice locations for your organization" 
-                  : "View practice locations (owner-only management)"}
+                Manage practice locations for your organization
               </CardDescription>
             </div>
-            {isOwner && !showLocationForm && (
+            {!showLocationForm && (
               <Button 
                 onClick={handleAddLocation}
                 data-testid="button-add-location"
@@ -1089,7 +1081,7 @@ export default function OrganizationManagement() {
           </div>
         </CardHeader>
         <CardContent>
-          {showLocationForm && isOwner && (
+          {showLocationForm && (
             <form onSubmit={handleSubmitLocation} className="mb-6 p-4 border rounded-lg bg-gray-50">
               <h3 className="font-semibold mb-4">
                 {editingLocation ? "Edit Practice Location" : "Add New Practice Location"}
@@ -1190,9 +1182,7 @@ export default function OrganizationManagement() {
             <div className="text-center py-4">Loading practice locations...</div>
           ) : practiceLocations.length === 0 ? (
             <div className="text-center py-8 text-gray-500">
-              {isOwner 
-                ? "No practice locations found. Add your first location to get started!"
-                : "No practice locations have been added yet."}
+              No practice locations found. Add your first location to get started!
             </div>
           ) : (
             <div className="space-y-4">
@@ -1216,29 +1206,27 @@ export default function OrganizationManagement() {
                         </p>
                       </div>
                     </div>
-                    {isOwner && (
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          data-testid={`button-edit-location-${location.id}`}
-                          onClick={() => handleEditLocation(location)}
-                        >
-                          <Edit2 className="h-4 w-4 mr-1" />
-                          Edit
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          data-testid={`button-delete-location-${location.id}`}
-                          onClick={() => handleDeleteLocation(location)}
-                          disabled={deleteLocationMutation.isPending}
-                        >
-                          <Trash2 className="h-4 w-4 mr-1" />
-                          Delete
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`button-edit-location-${location.id}`}
+                        onClick={() => handleEditLocation(location)}
+                      >
+                        <Edit2 className="h-4 w-4 mr-1" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`button-delete-location-${location.id}`}
+                        onClick={() => handleDeleteLocation(location)}
+                        disabled={deleteLocationMutation.isPending}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Delete
+                      </Button>
+                    </div>
                   </div>
                   {index < practiceLocations.length - 1 && <Separator />}
                 </div>
