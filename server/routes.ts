@@ -1002,7 +1002,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Provider Routes (Owner-only)
+  // Provider Routes (All organization members)
   app.get('/api/providers', async (req, res) => {
     const userId = (req.session as any).userId;
     if (!userId) {
@@ -1037,12 +1037,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'User not associated with an organization' });
       }
 
-      // Get user's role - only owners can add providers
-      const currentOrg = await storage.getUserCurrentOrganization(userId);
-      if (currentOrg?.role !== 'owner') {
-        return res.status(403).json({ error: 'Only organization owners can add providers' });
-      }
-
+      // All organization members can add providers
       const { name, npi, taxId } = req.body;
       
       if (!name || !npi || !taxId) {
@@ -1075,12 +1070,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'User not associated with an organization' });
       }
 
-      // Get user's role - only owners can update providers
-      const currentOrg = await storage.getUserCurrentOrganization(userId);
-      if (currentOrg?.role !== 'owner') {
-        return res.status(403).json({ error: 'Only organization owners can update providers' });
-      }
-
+      // All organization members can update providers
       const providerId = parseInt(req.params.id);
       const { name, npi, taxId } = req.body;
       
@@ -1109,12 +1099,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'User not associated with an organization' });
       }
 
-      // Get user's role - only owners can delete providers
-      const currentOrg = await storage.getUserCurrentOrganization(userId);
-      if (currentOrg?.role !== 'owner') {
-        return res.status(403).json({ error: 'Only organization owners can delete providers' });
-      }
-
+      // All organization members can delete providers
       const providerId = parseInt(req.params.id);
       const success = await storage.deleteProvider(providerId, user.currentOrganizationId);
       
@@ -1129,7 +1114,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Practice Location Routes (Owner-only)
+  // Practice Location Routes (All organization members)
   app.get('/api/practice-locations', async (req, res) => {
     const userId = (req.session as any).userId;
     if (!userId) {
@@ -1164,12 +1149,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'User not associated with an organization' });
       }
 
-      // Get user's role - only owners can add practice locations
-      const currentOrg = await storage.getUserCurrentOrganization(userId);
-      if (currentOrg?.role !== 'owner') {
-        return res.status(403).json({ error: 'Only organization owners can add practice locations' });
-      }
-
+      // All organization members can add practice locations
       const { practiceName, street, suite, city, state, zipCode } = req.body;
       
       if (!practiceName || !street || !city || !state || !zipCode) {
@@ -1205,12 +1185,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'User not associated with an organization' });
       }
 
-      // Get user's role - only owners can update practice locations
-      const currentOrg = await storage.getUserCurrentOrganization(userId);
-      if (currentOrg?.role !== 'owner') {
-        return res.status(403).json({ error: 'Only organization owners can update practice locations' });
-      }
-
+      // All organization members can update practice locations
       const locationId = parseInt(req.params.id);
       const { practiceName, street, suite, city, state, zipCode } = req.body;
       
@@ -1243,12 +1218,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'User not associated with an organization' });
       }
 
-      // Get user's role - only owners can delete practice locations
-      const currentOrg = await storage.getUserCurrentOrganization(userId);
-      if (currentOrg?.role !== 'owner') {
-        return res.status(403).json({ error: 'Only organization owners can delete practice locations' });
-      }
-
+      // All organization members can delete practice locations
       const locationId = parseInt(req.params.id);
       const success = await storage.deletePracticeLocation(locationId, user.currentOrganizationId);
       
