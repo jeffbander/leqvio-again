@@ -427,15 +427,22 @@ const analyticsMiddleware = (req: any, res: any, next: any) => {
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Trust proxy for production (Replit runs behind a proxy)
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction) {
+    app.set('trust proxy', 1);
+  }
+  
   // Session configuration
   app.use(session({
     secret: process.env.SESSION_SECRET || 'fallback-secret-key',
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: false, // Set to true in production with HTTPS
+      secure: isProduction, // Enable secure cookies in production with HTTPS
       httpOnly: true,
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      sameSite: isProduction ? 'none' : 'lax', // Required for cross-site cookies in production
     },
   }));
 
