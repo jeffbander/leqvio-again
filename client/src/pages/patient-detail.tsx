@@ -485,8 +485,15 @@ export default function PatientDetail() {
     enabled: !!patientId
   })
 
-  // Get latest LEQVIO chain analysis specifically (not just any chain)
-  const leqvioAnalysisLog = automationLogs.find(log => log.chainname === 'leqvio_app')
+  // Get latest LEQVIO chain analysis that has webhook data (completed analysis)
+  // First try to find one with webhook data, then fall back to any leqvio_app log
+  const leqvioLogsWithData = automationLogs.filter(log => 
+    log.chainname === 'leqvio_app' && log.webhookpayload
+  )
+  const leqvioAnalysisLog = leqvioLogsWithData.length > 0 
+    ? leqvioLogsWithData[0] 
+    : automationLogs.find(log => log.chainname === 'leqvio_app')
+  
   const latestAnalysis = leqvioAnalysisLog?.agentresponse 
     ? parseAigentsResponse(leqvioAnalysisLog.agentresponse)
     : null
@@ -497,8 +504,13 @@ export default function PatientDetail() {
   const furtherAnalysis = latestWebhookData?.websearch || latestWebhookData?.webSearch || latestWebhookData?.web_search || null
   const letterOfMedicalNecessity = latestWebhookData?.lettofneed || latestWebhookData?.letterOfNeed || latestWebhookData?.letter_of_need || null
 
-  // Get Denial AI analysis from automation logs
-  const denialAnalysisLog = automationLogs.find(log => log.chainname === 'Denial_AI')
+  // Get Denial AI analysis from automation logs (prefer logs with webhook data)
+  const denialLogsWithData = automationLogs.filter(log => 
+    log.chainname === 'Denial_AI' && log.webhookpayload
+  )
+  const denialAnalysisLog = denialLogsWithData.length > 0 
+    ? denialLogsWithData[0] 
+    : automationLogs.find(log => log.chainname === 'Denial_AI')
   const denialAppealLetter = (patient as any)?.denialAppealLetter || 
                             denialAnalysisLog?.webhookpayload?.formalAppealLetter || 
                             denialAnalysisLog?.webhookpayload?.formal_appeal_letter ||
